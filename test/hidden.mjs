@@ -5,7 +5,7 @@ const _pw = await import(process.env.PW || "playwright"), { chromium } = _pw.chr
 const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } });
 p.on("pageerror", (e) => console.log("pageerror", e.message)); p.on("dialog", (d) => { console.log("DIALOG", d.type(), d.message()); d.dismiss(); });
-await p.addInitScript(() => { localStorage.setItem("deskgp:prefs3", JSON.stringify({ gfx: 0, sound: false, seenControls: true })); localStorage.setItem("deskgp:cfg5", JSON.stringify({ track: 1, laps: 3, bots: 3, diff: 1, cls: "f1", rules: "gp" })); });
+await p.addInitScript(() => { localStorage.setItem("deskgp:prefs3", JSON.stringify({ gfx: 0, sound: false, seenControls: true, v7: true })); localStorage.setItem("deskgp:cfg5", JSON.stringify({ track: 1, laps: 3, bots: 3, diff: 1, cls: "f1", rules: "gp" })); });
 await p.goto("file://" + path.resolve("deskgp.html")); await p.waitForTimeout(1500);
 await p.click("#solo"); await p.waitForTimeout(500); await p.click("#start"); await p.waitForTimeout(4000);
 const st = () => p.evaluate(() => ({ held: window.__deskgp.S.race.held }));

@@ -30,6 +30,7 @@ const store = {
 const prefs = Object.assign({ name: "", num: 0, color: COLORS[0], team: "mclaren", sound: true, ghost: false, cam: 0, xp: 0, races: 0, wins: 0, line: 1, gfx: "auto", aeroAuto: true, bias: 0.56, ers: 1, hud: "auto", voice: true }, store.get("prefs3", {}));
 if (!prefs.hudV2) { prefs.hud = "auto"; prefs.hudV2 = true; } // the cockpit cluster now appears when it matters (see updateHud)
 const savePrefs = () => store.set("prefs3", prefs);
+if (!prefs.v7) { prefs.v7 = true; const cfg = store.get("cfg5", {}); cfg.cls = "tesla"; if (cfg.bots == null) cfg.bots = 5; store.set("cfg5", cfg); savePrefs(); }
 if (!TEAMS.some((t) => t.id === prefs.team)) prefs.team = "mclaren"; // teams from an older version
 const me = { id: newId(), name: prefs.name || "", team: prefs.team, color: teamOf(prefs.team).body, num: prefs.num || 0, joined: Date.now() };
 
@@ -274,7 +275,7 @@ $("#join").onclick = () => {
 };
 
 // ---------- room / lobby ----------
-function defaultCfg() { const c = Object.assign({ track: 0, laps: 3, bots: 7, diff: 1, cls: "gt", rules: "casual" }, store.get("cfg5", {})); if (!(c.track < TRACKS.length)) c.track = 0; c.quali = c.rules === "gp"; c.dmg = c.rules === "gp" ? 2 : 1; return c; }
+function defaultCfg() { const c = Object.assign({ track: 0, laps: 3, bots: 5, diff: 1, cls: "tesla", rules: "casual" }, store.get("cfg5", {})); if (!(c.track < TRACKS.length)) c.track = 0; if (!CLASSES[c.cls]) c.cls = "tesla"; c.quali = c.rules === "gp"; c.dmg = c.rules === "gp" ? 2 : 1; return c; }
 function sendPing() { const R = S.room; if (!R?.net || isHost()) return; R.net.send({ t: "pi", a: performance.now() }, { to: hostId() }); }
 function enterRoom(code, creator) {
   leaveNet();
@@ -378,7 +379,7 @@ function renderLobby() {
   seg($("#a-line"), [[0, "Off"], [1, "Corners"], [2, "Full"]], prefs.line, (v) => mine("line", v));
   for (const sel of ["#tracks", ".hero", "#o-cls", "#o-laps", "#o-rules", "#o-bots", "#o-diff"]) $(sel).classList.toggle("locked", !host); // the host sets the race; your racing line is yours
   $("#start").hidden = !host; $("#start").disabled = mem.length + nb < 1;
-  $("#start").textContent = R.cfg.quali ? "Start qualifying" : R.raceN ? "Next race" : "Lights out";
+  $("#start").textContent = R.cfg.quali ? "Start qualifying" : "Drive";
   $("#lobbymsg").textContent = host ? (mem.length + nb < 2 ? "Just you: a time trial." : R.cfg.rules === "gp" ? "Grand Prix rules: qualifying sets the grid, then the full rulebook. Race control explains each rule the first time it comes up." : "Grid order is drawn at random.") : R.phase === "race" ? "Session in progress. You will join the next one." : "Waiting for the host to start…";
 }
 $("#copy").onclick = async () => { const url = location.origin + location.pathname + "#" + S.room.code; try { await navigator.clipboard.writeText(url); $("#copy").textContent = "Link copied"; } catch { prompt("Copy this link", url); } setTimeout(() => ($("#copy").textContent = "Copy invite link"), 1600); };
@@ -865,8 +866,9 @@ function updateHud(race, dt, now) {
     }
   } else if (raceT < 0) setText("#spect", `Session starts in ${Math.ceil(-raceT)}`), ($("#spect").hidden = false); else if (!race.spect && hudCache.qs !== 1) { hudCache.qs = 1; $("#spect").hidden = true; }
   const view = race.focus; if (!view) return;
-  const c = view.c, kmh = Math.round(c.speed * 3.6);
+  const c = view.c, kmh = Math.round(c.speed * 3.6), alt = Math.round(c.y || 0);
   setText("#speed", String(kmh));
+  setText("#alt", alt > 1 ? alt + " m" : "");
   const g = gearOf(cls, c.speed); setText("#gear", GEARS[cls.id] ? String(g) : c.boosting ? "B" : "D");
   if (view === race.mine && g > (race.lastGear || 0) && race.lastGear) audio.fx("shift"); race.lastGear = g;
   const rp = Math.round((GEARS[cls.id] ? rpmOf(cls, c.speed) : c.thr) * 15); if (hudCache.rpm !== rp) { hudCache.rpm = rp; [...$("#rpm").children].forEach((el, i) => el.classList.toggle("on", i < rp)); }

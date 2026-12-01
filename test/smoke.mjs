@@ -8,7 +8,7 @@ let bad = 0;
 for (let t = 0; t < N; t++) {
   const cls = classes[t % 3], p = await b.newPage({ viewport: { width: 800, height: 450 } }), errs = [];
   p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/WebSocket|ERR_/.test(m.text())) errs.push(m.text().slice(0, 160)); });
-  await p.addInitScript(([t, cls]) => { localStorage.setItem("deskgp:prefs3", JSON.stringify({ name: "Test", gfx: 0, sound: false, seenControls: true })); localStorage.setItem("deskgp:cfg5", JSON.stringify({ track: t, laps: 3, bots: 5, diff: 1, cls, rules: t % 2 ? "gp" : "casual" })); }, [t, cls]);
+  await p.addInitScript(([t, cls]) => { localStorage.setItem("deskgp:prefs3", JSON.stringify({ name: "Test", gfx: 0, sound: false, seenControls: true, v7: true })); localStorage.setItem("deskgp:cfg5", JSON.stringify({ track: t, laps: 3, bots: 5, diff: 1, cls, rules: t % 2 ? "gp" : "casual" })); }, [t, cls]);
   await p.goto("file://" + path.resolve("deskgp.html")); await p.waitForTimeout(1500);
   await p.click("#solo"); await p.waitForTimeout(600); await p.click("#start");
   await p.evaluate(() => (window.__deskgp.auto = true)); await p.waitForTimeout(+(process.env.WAIT || 26000));

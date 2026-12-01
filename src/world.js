@@ -684,6 +684,10 @@ export function createWorld(canvas) {
         decal(decalTex(title, "#ffffff"), 1.0, 0.18, -2.12, 1.06, 0, -Math.PI / 2, -0.75);
       }
       flap = parts.spoiler = add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 1.5), dark), -2.3, 1.08, 0, tilt, false);
+      if (clsId === "tesla" && !ghost) {
+        const thrMat = new THREE.MeshBasicMaterial({ color: 0x49b6ff, transparent: true, opacity: 0.15, toneMapped: false, depthWrite: false });
+        parts.thrust = [-0.7, 0.7].map((z) => add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.35, 10), thrMat), -1.7, 0.15, z, tilt, false));
+      }
     } else {
       const tub = add(new THREE.Mesh(ghost ? cached("f1t", () => shell(F1_TUB, 0.62, f1Taper, 0.06)) : shell(F1_TUB, 0.62, f1Taper, 0.06), paint), 0, 0, 0, tilt, false); deform.push(tub);
       for (const s of [-1, 1]) { const pod = add(new THREE.Mesh(ghost ? cached("f1p", () => shell(F1_POD, 0.36, podTaper, 0.07)) : shell(F1_POD, 0.36, podTaper, 0.07), paint), 0, 0, s * 0.5, tilt, false); deform.push(pod); }
@@ -768,7 +772,7 @@ export function createWorld(canvas) {
     const byMat = new Map();
     for (const m of statics) { if (m.material.map) continue; m.updateMatrix(); const gg = m.geometry.clone().applyMatrix4(m.matrix); if (gg.index === null) continue; for (const k of Object.keys(gg.attributes)) if (k !== "position" && k !== "normal") gg.deleteAttribute(k); const l = byMat.get(m.material) || []; l.push(gg); byMat.set(m.material, l); tilt.remove(m); m.geometry.dispose?.(); }
     for (const [mat, list] of byMat) { const merged = mergeGeometries(list, false); if (!merged) continue; const mm = new THREE.Mesh(merged, mat); mm.castShadow = mat === paint || mat === carbon || mat === accentMat; mm.receiveShadow = true; tilt.add(mm); list.forEach((x) => x.dispose()); }
-    return { g, tilt, wheels, wheelR, flap, brake, glow, parts, deform, gone: new Set(), ghost, f1, classic, spin: 0, roll: 0, pitch: 0, lastSkid: null, emo: null, emoT: 0, hitsSeen: 0, paint };
+    return { g, tilt, wheels, wheelR, flap, brake, glow, parts, deform, gone: new Set(), ghost, f1, classic, spin: 0, roll: 0, pitch: 0, lastSkid: null, emo: null, emoT: 0, hitsSeen: 0, paint, thrust: parts.thrust || null };
   }
   W.buildCar = buildCar;
 
@@ -918,6 +922,7 @@ export function createWorld(canvas) {
     const slope = TT?.gy ? Math.atan(TT.gy[ei]) * Math.sign(Math.cos(c.h) * TT.tx[ei] + Math.sin(c.h) * TT.tz[ei]) : 0; // nose up the ramp
     v.tilt.rotation.x = v.roll; v.tilt.rotation.z = v.pitch + slope;
     if (v.flap) { if (v.f1) { v.flap.rotation.z = c.drs ? 0.05 : -0.45; v.flap.position.y = c.drs ? 1.12 : 1.08; } else { v.flap.position.y = c.drs ? 0.99 : 1.06; v.flap.rotation.z = c.drs ? 0 : -0.35; } }
+    if (v.thrust) { const on = (c.y || 0) > 0.3 || c.boosting; for (const t of v.thrust) t.material.opacity = on ? 0.85 : 0.08; }
     if (v.ghost) return;
     v.brake?.material.color.setHex(c.brk > 0.1 ? 0xff1818 : 0x7a0000);
     const boost = c.boosting; v.glow.material.opacity += ((boost ? 0.85 : 0) - v.glow.material.opacity) * Math.min(1, 10 * dt);
@@ -1010,7 +1015,7 @@ export function createWorld(canvas) {
       camera.position.set(Math.sin(cam.orbit) * 430, 110 + Math.sin(cam.orbit * 0.7) * 30, Math.cos(cam.orbit) * 360 + 60); tmp2.set(0, 0, 0); wantFov = 48;
       aimSun(0, 0, 640); head.intensity = 0; cam.init = false; cam.fov = wantFov;
     } else {
-      const sp = c.speed || 0, y = (c.y || 0) + (W.T ? W.T.y[c.idx ?? 0] : 0), f1 = c.cls?.id !== "gt"; // single-seaters: low camera
+      const sp = c.speed || 0, y = (c.y || 0) + (W.T ? W.T.y[c.idx ?? 0] : 0), f1 = c.cls?.id === "f1" || c.cls?.id === "classic";
       const vh = sp > 8 ? Math.atan2(c.vz, c.vx) : c.h;
       const target = c.h + clamp(angd(vh, c.h), -0.3, 0.3) * 0.2; // follow the nose, a hint of the slide
       if (!cam.init) { cam.h = target; cam.d = 7; cam.look = 0; }

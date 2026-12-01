@@ -927,7 +927,8 @@ export function createWorld(canvas) {
     v.roll += (clamp(latG * (v.classic ? 0.0045 : v.f1 ? 0.0012 : 0.0026), -0.075, 0.075) - v.roll) * Math.min(1, 9 * dt);
     v.pitch += (((c.brk || 0) * (v.f1 ? 0.018 : 0.04) - (c.thr || 0) * 0.016 * (sp < 45 ? 1 : 0.3)) - v.pitch) * Math.min(1, 8 * dt);
     const slope = TT?.gy ? Math.atan(TT.gy[ei]) * Math.sign(Math.cos(c.h) * TT.tx[ei] + Math.sin(c.h) * TT.tz[ei]) : 0; // nose up the ramp
-    v.tilt.rotation.x = v.roll; v.tilt.rotation.z = v.pitch + slope;
+    const nose = clamp((c.vy || 0) * -0.028, -0.22, 0.16); // a hop rotates the nose; positive brake pitch is nose-down
+    v.tilt.rotation.x = v.roll; v.tilt.rotation.z = v.pitch + slope + nose;
     if (v.flap) { if (v.f1) { v.flap.rotation.z = c.drs ? 0.05 : -0.45; v.flap.position.y = c.drs ? 1.12 : 1.08; } else { v.flap.position.y = c.drs ? 0.99 : 1.06; v.flap.rotation.z = c.drs ? 0 : -0.35; } }
     if (v.thrust) { const on = (c.y || 0) > 0.3 || c.boosting; for (const t of v.thrust) t.material.opacity = on ? 0.85 : 0.08; }
     if (v.ghost) return;

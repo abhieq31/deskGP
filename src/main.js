@@ -247,7 +247,7 @@ function renderMenu() {
   $("#join").classList.toggle("primary", !!hc); $("#solo").classList.toggle("primary", !hc);
   $("#join").textContent = hc ? `Join ${formatRoomCode(hc)}` : "Join";
   $("#havecode").hidden = !!hc || S.codeOpen; $("#code").hidden = $("#join").hidden = !hc && !S.codeOpen;
-  $("#menu .tag").textContent = hc ? `You're invited to room ${formatRoomCode(hc)}.` : "Electric. Real circuits. It flies.";
+  $("#menu .tag").textContent = hc ? `You're invited to room ${formatRoomCode(hc)}.` : "Formula racing in a browser tab.";
   if (hc) $(".joinrow").after($(".btns")); else $(".btns").after($(".joinrow")); // invited: Join comes first
   const ch = S.challenge, box = $("#chal"), ti = ch ? TRACKS.findIndex((d) => d.id === ch.track) : -1;
   box.hidden = !(ch && ti >= 0);
@@ -275,7 +275,7 @@ $("#join").onclick = () => {
 };
 
 // ---------- room / lobby ----------
-function defaultCfg() { const c = Object.assign({ track: 0, laps: 3, bots: 5, diff: 1, cls: "tesla", rules: "casual" }, store.get("cfg5", {})); if (!(c.track < TRACKS.length)) c.track = 0; if (!CLASSES[c.cls]) c.cls = "tesla"; c.quali = c.rules === "gp"; c.dmg = c.rules === "gp" ? 2 : 1; return c; }
+function defaultCfg() { const c = Object.assign({ track: 0, laps: 3, bots: 7, diff: 1, cls: "gt", rules: "casual" }, store.get("cfg5", {})); if (!(c.track < TRACKS.length)) c.track = 0; if (!CLASSES[c.cls]) c.cls = "gt"; c.quali = c.rules === "gp"; c.dmg = c.rules === "gp" ? 2 : 1; return c; }
 function sendPing() { const R = S.room; if (!R?.net || isHost()) return; R.net.send({ t: "pi", a: performance.now() }, { to: hostId() }); }
 function enterRoom(code, creator) {
   leaveNet();
@@ -369,7 +369,7 @@ function renderLobby() {
   const pb = store.get(`pb3:${D.id}:${R.cfg.cls}`, null);
   setText("#trkblurb", D.blurb + (pb ? ` Your best: ${fmt(pb.t)}.` : ""));
   const pick = (k) => (v) => setCfg(k, v);
-  const mt = teamOf(prefs.team), CARS = [["gt", "Electric GT", "Instant torque"], ["f1", "Formula", "2026 car, active aero"], ["classic", "Classic", "1967: no wings, it slides"], ["tesla", "Roadster", "Hold Space to fly"], ["arc", "Arc Suit", "Hover. Brake to land"]];
+  const mt = teamOf(prefs.team), CARS = [["gt", "Electric GT", "Instant torque"], ["f1", "Formula", "2026 car, active aero"], ["classic", "Classic", "1967: no wings, it slides"], ["tesla", "Roadster", "Space: one real jump"], ["arc", "Arc Suit", "Hover. Brake to land"]];
   seg($("#o-cls"), CARS.map(([id, nm, sub]) => [id, `${carIcon(id, mt.body, mt.accent)}<b>${nm}</b><small>${sub}</small>`]), R.cfg.cls, pick("cls"));
   seg($("#o-laps"), [[1, "1 lap"], [3, "3"], [5, "5"], [10, "10"]], R.cfg.laps, pick("laps"));
   seg($("#o-bots"), [0, 3, 5, 7, 9].map((b) => [b, String(b)]), R.cfg.bots, pick("bots"));
@@ -379,7 +379,7 @@ function renderLobby() {
   seg($("#a-line"), [[0, "Off"], [1, "Corners"], [2, "Full"]], prefs.line, (v) => mine("line", v));
   for (const sel of ["#tracks", ".hero", "#o-cls", "#o-laps", "#o-rules", "#o-bots", "#o-diff"]) $(sel).classList.toggle("locked", !host); // the host sets the race; your racing line is yours
   $("#start").hidden = !host; $("#start").disabled = mem.length + nb < 1;
-  $("#start").textContent = R.cfg.quali ? "Start qualifying" : "Drive";
+  $("#start").textContent = R.cfg.quali ? "Start qualifying" : R.raceN ? "Next race" : "Lights out";
   $("#lobbymsg").textContent = host ? (mem.length + nb < 2 ? "Just you: a time trial." : R.cfg.rules === "gp" ? "Grand Prix rules: qualifying sets the grid, then the full rulebook. Race control explains each rule the first time it comes up." : "Grid order is drawn at random.") : R.phase === "race" ? "Session in progress. You will join the next one." : "Waiting for the host to start…";
 }
 $("#copy").onclick = async () => { const url = location.origin + location.pathname + "#" + S.room.code; try { await navigator.clipboard.writeText(url); $("#copy").textContent = "Link copied"; } catch { prompt("Copy this link", url); } setTimeout(() => ($("#copy").textContent = "Copy invite link"), 1600); };

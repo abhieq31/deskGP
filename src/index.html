@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>DeskGP</title>
-<meta name="description" content="An electric car on a real circuit. Hold space and it leaves the ground. Race a friend with a code.">
-<meta name="theme-color" content="#000000">
+<meta name="description" content="Grand Prix racing in the browser, on real circuits. The Roadster can jump. It does not fly.">
+<meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%20aria-hidden%3D%22true%22%3E%0A%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%230b0d12%22%2F%3E%0A%3Cpath%20fill%3D%22%23f5f6f8%22%20fill-rule%3D%22evenodd%22%20d%3D%22M10%207h23c15%200%2025%2011%2025%2025S48%2057%2033%2057H10zM21%2018v28h11c9%200%2015-6%2015-14s-6-14-15-14z%22%2F%3E%0A%3Cg%20fill%3D%22%230b0d12%22%3E%3Crect%20x%3D%2210%22%20y%3D%2227%22%20width%3D%223.7%22%20height%3D%223.7%22%2F%3E%3Crect%20x%3D%2217.3%22%20y%3D%2227%22%20width%3D%223.7%22%20height%3D%223.7%22%2F%3E%3Crect%20x%3D%2213.7%22%20y%3D%2230.7%22%20width%3D%223.6%22%20height%3D%223.6%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2234.3%22%20width%3D%223.7%22%20height%3D%223.7%22%2F%3E%3Crect%20x%3D%2217.3%22%20y%3D%2234.3%22%20width%3D%223.7%22%20height%3D%223.7%22%2F%3E%3C%2Fg%3E%0A%3Cpath%20d%3D%22M22%2011h10c11%200%2018.6%209%2018.6%2021S43%2053%2032%2053H22%22%20fill%3D%22none%22%20stroke%3D%22%23ff2d2d%22%20stroke-width%3D%223.6%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E">
 <style>
 /*CSS*/
@@ -34,7 +34,7 @@
     <div id="rpm"></div>
     <div id="speedrow"><span id="gear">D</span><span id="speed">0</span><span id="unit">km/h</span></div>
     <div id="alt"></div>
-    <div id="badges"><b id="b-drs">AERO</b><b id="b-ovt">PASS</b><b id="b-tow">TOW</b><b id="b-ers">THRUST</b></div>
+    <div id="badges"><b id="b-drs">AERO</b><b id="b-ovt">OVERTAKE</b><b id="b-tow">TOW</b><b id="b-ers">ERS</b></div>
     <div id="energy"><i></i></div>
   </div>
   <div id="cockpit">
@@ -49,11 +49,11 @@
   <div id="hold" hidden>Paused</div>
   <div id="help" hidden>
     <b>CONTROLS</b>
-    <div class="hk"><kbd>W</kbd><span>Throttle</span></div>
-    <div class="hk"><kbd>S</kbd><span>Brake. On the Arc Suit, brake also brings you down.</span></div>
-    <div class="hk"><kbd>A</kbd><kbd>D</kbd><span>Steer</span></div>
-    <div class="hk"><kbd>Space</kbd><span>Thrust. Roadster climbs and lands when you release. Arc Suit climbs and holds altitude.</span></div>
-    <div class="hk"><kbd>R</kbd><span>Back on the road</span><kbd>C</kbd><span>Camera</span><kbd>Esc</kbd><span>Pause</span><kbd>B</kbd><span>Close</span></div>
+    <div class="hk"><kbd>W</kbd><kbd>&uarr;</kbd><span>Throttle. Feed it in as you unwind the wheel.</span></div>
+    <div class="hk"><kbd>S</kbd><kbd>&darr;</kbd><span>Brake. Brake in a straight line, then turn in.</span></div>
+    <div class="hk"><kbd>A</kbd><kbd>D</kbd><span>Steer. Holding a key is the limit of grip; taps are small corrections.</span></div>
+    <div class="hk"><kbd>Space</kbd><span>ERS. On the Roadster, above 30 km/h, it is one jump. The car comes back down on its own.</span></div>
+    <div class="hk"><kbd>F</kbd><span>Active aero flap</span><kbd>T</kbd><span>Auto aero</span><kbd>R</kbd><span>Back on track</span><kbd>C</kbd><span>Camera</span><kbd>Esc</kbd><span>Pause</span></div>
   </div>
   <div id="interval" hidden></div>
   <div id="keys">B keys &middot; Esc pause</div>
@@ -73,7 +73,7 @@
 <div id="menu" class="screen">
   <div class="panel home">
     <div class="brand"><span id="mark"></span><h1 class="logo">DESK<span>GP</span></h1></div>
-    <p class="tag">Electric. Real circuits. It flies.</p>
+    <p class="tag">Formula racing in a browser tab. Lights out in seconds.</p>
     <button id="driver" class="driver" aria-expanded="false"><span id="drv-crest"></span><span class="dn"><b id="drv-name">Driver</b><small id="drv-team">McLaren</small></span><em id="drv-num">44</em><i>Edit</i></button>
     <div id="driveredit" hidden>
       <div class="row2">
@@ -84,13 +84,13 @@
     </div>
     <div id="chal" hidden><span></span><button id="chal-go" class="primary">Race this ghost</button></div>
     <div class="btns col">
-      <button id="solo" class="primary big">Drive</button>
-      <button id="create" class="big2">With friends</button>
+      <button id="solo" class="primary big">Race</button>
+      <button id="create" class="big2">Race with friends</button>
     </div>
     <div class="joinrow"><button id="havecode" class="link">Have a room code?</button><input id="code" maxlength="9" autocomplete="off" spellcheck="false" placeholder="ROOM CODE" hidden><button id="join" hidden>Join</button></div>
     <p id="menuerr" class="err"></p>
     <p class="career" id="career"></p>
-    <p class="fine">Ten cars. Keyboard, gamepad, or a finger on the wheel. Team names are a tribute. DeskGP is not affiliated with any racing series or carmaker.</p>
+    <p class="fine">Up to 10 cars. Keyboard, gamepad or touch. Team names are a tribute. DeskGP is not affiliated with any racing series or carmaker. The Roadster is DeskGP's own car: space jumps, gravity lands it.</p>
   </div>
 </div>
 

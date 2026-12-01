@@ -63,7 +63,7 @@ export function createWorld(canvas) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 4500);
   camera.position.set(0, 300, 500);
-  const W = { renderer, scene, camera, cars: new Map(), T: null, quality: 1, auto: true, speedFx: 0, boostFx: 0 };
+  const W = { renderer, scene, camera, cars: new Map(), T: null, quality: 2, auto: true, speedFx: 0, boostFx: 0 };
 
   // post chain
   const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4 });
@@ -78,13 +78,13 @@ export function createWorld(canvas) {
   const tmp2 = new V3(), tmpQ = new THREE.Quaternion();
 
   // ---------- textures ----------
-  const asphalt = canvasTex(512, 1024, (g, w, h) => {
+  const asphalt = canvasTex(1024, 2048, (g, w, h) => {
     g.fillStyle = "#3a3c41"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 52000; i++) { const v = 40 + Math.random() * 56; g.fillStyle = `rgba(${v},${v},${v + 3},${0.18 + Math.random() * 0.4})`; g.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6); }
-    for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(0,0,0,${rnd(0.04, 0.09)})`; g.fillRect(rnd(0, w), 0, rnd(30, 120), h); } // repair patches
+    for (let i = 0; i < 140000; i++) { const v = 36 + Math.random() * 70; g.fillStyle = `rgba(${v},${v},${v + 3},${0.16 + Math.random() * 0.45})`; g.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4); }
+    for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(0,0,0,${rnd(0.035, 0.08)})`; g.fillRect(rnd(0, w), 0, rnd(40, 180), h); }
     const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, "rgba(0,0,0,0.22)"); gr.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#f4f4f0"; g.fillRect(10, 0, 8, h); g.fillRect(w - 18, 0, 8, h);
+    g.fillStyle = "#f4f4f0"; g.fillRect(18, 0, 14, h); g.fillRect(w - 32, 0, 14, h);
   }, { repeat: [1, 1], aniso: 16 });
   const asphaltRough = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#c8c8c8"; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = rnd(120, 255); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } }, { repeat: [1, 10], linear: true });
   const kerbTex = canvasTex(32, 64, (g, w, h) => { g.fillStyle = "#f1f1ec"; g.fillRect(0, 0, w, h); g.fillStyle = "#d21f26"; g.fillRect(0, 0, w, h / 2); g.fillStyle = "rgba(0,0,0,0.15)"; g.fillRect(0, h / 2 - 2, w, 2); g.fillRect(0, h - 2, w, 2); }, { repeat: [1, 1] });
@@ -1055,20 +1055,23 @@ export function createWorld(canvas) {
   };
 
   // ---------- quality, warm-up, frame ----------
-  // 2 high: post-processing (bloom, speed blur, grade). 1 standard (default): direct render, 2048 shadows. 0 low: 1024 shadows, lower resolution.
+  // 2 high: bloom, grade, soft shadows, sharper frame. Auto starts here and only steps down if the frame time stays bad.
   function applyQuality() {
-    const q = W.quality, size = q >= 1 ? 2048 : 1024;
-    if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    const q = W.quality, size = q >= 1 ? 2048 : 1024, type = q >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    const sizeChanged = sun.shadow.mapSize.x !== size, typeChanged = renderer.shadowMap.type !== type;
+    if (sizeChanged) sun.shadow.mapSize.set(size, size);
+    if (typeChanged) renderer.shadowMap.type = type;
+    if ((sizeChanged || typeChanged) && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     bloom.enabled = q === 2; for (const t of W.treeMeshes || []) t.castShadow = q > 1;
     W.resize();
   }
-  W.setQuality = function (q) { if (q === "auto") { W.auto = true; q = 1; } else W.auto = false; W.quality = q; applyQuality(); warm(); };
+  W.setQuality = function (q) { if (q === "auto") { W.auto = true; q = 2; } else W.auto = false; W.quality = q; applyQuality(); warm(); };
   // compile every shader up front, in parallel and off the frame, so nothing stalls the first time it appears
   function warm() { try { (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))).catch(() => {}); } catch {} frames = 0; win = 0; winN = 0; }
   let frames = 0, win = 0, winN = 0;
   W.resize = function () {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, dpr = devicePixelRatio || 1;
-    const pr0 = W.quality === 2 ? Math.min(dpr, 1.6) : W.quality === 1 ? Math.min(dpr, 1.5) : Math.min(dpr, 1);
+    const pr0 = W.quality === 2 ? Math.min(dpr, 2) : W.quality === 1 ? Math.min(dpr, 1.5) : Math.min(dpr, 1);
     const pr = pr0;
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
     bloom.resolution.set(w / 2, h / 2);

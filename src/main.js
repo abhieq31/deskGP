@@ -38,7 +38,7 @@ const me = { id: newId(), name: prefs.name || "", team: prefs.team, color: teamO
 const built = [];
 const track = (i) => built[i] || (built[i] = buildTrack(TRACKS[i]));
 const world = createWorld($("#gl"));
-if (prefs.gfx !== "auto") world.setQuality(prefs.gfx);
+if (prefs.gfx !== "auto") world.setQuality(prefs.gfx); else world.setQuality("auto");
 const audio = createAudio(); audio.muted = !prefs.sound;
 window.__deskgp = { world, track, get S() { return S; }, set auto(v) { S.auto = !!v; }, podium: (r) => showPodium(r), teamOf }; // auto: test hook, the AI drives your car
 
@@ -157,7 +157,7 @@ function show(name) {
   $("#hud").hidden = name !== "race"; $("#pause").hidden = true; S.paused = false;
   clearHold();
   if (name === "menu") renderMenu();
-  world.setLite(name === "menu" || name === "lobby");
+  world.setLite(false);
 }
 function setPaused(p) {
   S.paused = p; $("#pause").hidden = !p;
@@ -212,7 +212,7 @@ setInterval(() => { // keep reminding everyone while held; if the host vanishes 
     }
   } else if (race.held && performance.now() - (race.holdSeen || 0) > 8000) applyHold(false, Math.round(netNow()));
 }, 1000);
-const gfxLabel = () => ({ auto: "auto", 2: "high (effects)", 1: "standard", 0: "low" })[prefs.gfx];
+const gfxLabel = () => ({ auto: "auto, high", 2: "high", 1: "standard", 0: "low" })[prefs.gfx];
 $("#p-resume").onclick = () => setPaused(false);
 $("#p-sound").onclick = () => setSound(!prefs.sound);
 $("#p-gfx").onclick = () => { const order = ["auto", 2, 1, 0]; prefs.gfx = order[(order.indexOf(prefs.gfx) + 1) % 4]; savePrefs(); world.setQuality(prefs.gfx); $("#p-gfx").textContent = `Graphics: ${gfxLabel()}`; };

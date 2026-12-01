@@ -56,6 +56,7 @@ export function carIcon(cls, body = "#ff2d2d", accent = "#111", w = 110) {
     gt: `<path d="M8 26c2-6 10-8 20-9l14-7c10-3 26-3 36 1l12 6c8 1 14 3 16 9v4H8z" fill="${body}"/><path d="M44 11c8-2 22-2 30 1l8 5H38z" fill="#0b0e14" opacity=".85"/><path d="M10 26h98" stroke="${accent}" stroke-width="2"/>${wheel(30, 30, 7)}${wheel(90, 30, 7)}`,
     f1: `<path d="M4 9h13v4H4z" fill="${d}"/><path d="M3 7h3v16H3z" fill="${accent}"/><path d="M15 27 20 15c6-3 14-4 22-4l9 3h7l3-3h4l2 4 30 7 12 4v3H15z" fill="${body}"/><path d="M22 23h70l12 3H22z" fill="${accent}" opacity=".9"/><circle cx="64" cy="12.5" r="3.2" fill="${accent}"/><path d="M96 28h20v3H94z" fill="${d}"/>${wheel(26, 28, 8.5)}${wheel(92, 29, 7.5)}`,
     classic: `<path d="M14 24c0-5 6-8 14-9l30-2c4-5 12-5 16 0l26 2c8 1 12 4 12 8v5H16c-2 0-2-2-2-4z" fill="${body}"/><circle cx="66" cy="10.5" r="3.6" fill="#f2f2f2"/><path d="M60 13c3-3 9-3 12 0" stroke="#aecbe0" stroke-width="1.6" fill="none"/><path d="M30 13l10-3M30 16l10-2" stroke="#d9dde3" stroke-width="1.6"/><circle cx="84" cy="21" r="4" fill="#fff"/>${wheel(28, 29, 8)}${wheel(98, 29, 7)}`,
+    tesla: `<path d="M8 26c2-6 10-8 20-9l14-7c10-3 26-3 36 1l12 6c8 1 14 3 16 9v4H8z" fill="${body}"/><path d="M44 11c8-2 22-2 30 1l8 5H38z" fill="#0b0e14" opacity=".85"/><path d="M18 22h84" stroke="#49b6ff" stroke-width="2"/>${wheel(30, 30, 7)}${wheel(90, 30, 7)}`,
   };
   return `<svg viewBox="0 0 120 38" width="${w}" aria-hidden="true">${art[cls] || art.f1}</svg>`;
 }

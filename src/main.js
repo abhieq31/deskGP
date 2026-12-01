@@ -166,7 +166,7 @@ function setPaused(p) {
 // ---------- pausing: when the host is away (tab hidden) or in the pause menu, the whole session stops ----------
 // a quick alt-tab must not stop everyone: the tab has to stay hidden for 4 s (the race keeps simulating meanwhile, see the ticker)
 let hiddenAt = 0;
-function hostAway() { if (S.paused) return true; if (!document.hidden) { hiddenAt = 0; return false; } hiddenAt ||= performance.now(); return performance.now() - hiddenAt > 4000; }
+function hostAway() { if (S.paused) return true; if (!document.hidden) { hiddenAt = 0; return false; } hiddenAt ||= performance.now(); return performance.now() - hiddenAt > 8000; }
 const holdMsg = (race) => ({ t: "hold", on: race.held, at: race.held ? race.heldAt : race.resumedAt || 0, n: race.go.n, q: race.holdQ || 0 });
 function hostHold() {
   const race = S.race; if (!race || race.demo || !isHost() || race.ended) return;
@@ -340,6 +340,18 @@ function renderLobby() {
   const cr = (tid) => { const t = teamOf(tid); return crest(t, 22, TEAMS.indexOf(t)); };
   $("#players").innerHTML = mem.map((m) => `<div class="pl">${cr(m.team)}${esc(m.name)}${m.me ? " (you)" : ""}<span class="pts">${R.points[m.id] ? R.points[m.id] + " pts" : ""}</span><em>${m.id === hid ? "host" : m.rtc ? "direct" : "relay"}</em></div>`).join("")
     + botPool(mem).slice(0, Math.max(0, nb)).map(([[name], t], i) => `<div class="pl bot">${cr(t.id)}${esc(name)}<span class="pts">${R.points["bot" + i] ? R.points["bot" + i] + " pts" : ""}</span><em>AI</em></div>`).join("");
+  const teamsEl = $("#lobby-teams");
+  if (teamsEl && !teamsEl.dataset.ready) {
+    teamsEl.dataset.ready = "1";
+    teamsEl.innerHTML = TEAMS.map((t) => `<button data-t="${t.id}">${crest(t, 16, TEAMS.indexOf(t))}<span>${esc(t.name.replace(" F1 Team", "").replace("Racing ", ""))}</span></button>`).join("");
+    teamsEl.onclick = (e) => {
+      const tid = e.target.closest("[data-t]")?.dataset.t; if (!tid || tid === prefs.team) return;
+      prefs.team = me.team = tid; me.color = uiColor(teamOf(tid)); savePrefs();
+      if (S.room?.net) S.room.net.setInfo({ team: tid, color: me.color, num: me.num });
+      audio.fx("click"); renderLobby();
+    };
+  }
+  if (teamsEl) teamsEl.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === prefs.team));
   const n = R.net;
   $("#netstat").textContent = R.solo ? "" : !n.relaysUp ? "Connecting to the matchmaking relays…" : mem.length === 1 ? "Waiting for drivers. Send them the code or the link." : `${mem.length} drivers connected`;
   const tk = $("#tracks");
@@ -356,7 +368,7 @@ function renderLobby() {
   const pb = store.get(`pb3:${D.id}:${R.cfg.cls}`, null);
   setText("#trkblurb", D.blurb + (pb ? ` Your best: ${fmt(pb.t)}.` : ""));
   const pick = (k) => (v) => setCfg(k, v);
-  const mt = teamOf(prefs.team), CARS = [["gt", "Electric GT", "Instant torque"], ["f1", "Formula", "2026 car, active aero"], ["classic", "Classic", "1967: no wings, it slides"]];
+  const mt = teamOf(prefs.team), CARS = [["gt", "Electric GT", "Instant torque"], ["f1", "Formula", "2026 car, active aero"], ["classic", "Classic", "1967: no wings, it slides"], ["tesla", "Roadster", "Hold Space to fly"]];
   seg($("#o-cls"), CARS.map(([id, nm, sub]) => [id, `${carIcon(id, mt.body, mt.accent)}<b>${nm}</b><small>${sub}</small>`]), R.cfg.cls, pick("cls"));
   seg($("#o-laps"), [[1, "1 lap"], [3, "3"], [5, "5"], [10, "10"]], R.cfg.laps, pick("laps"));
   seg($("#o-bots"), [0, 3, 5, 7, 9].map((b) => [b, String(b)]), R.cfg.bots, pick("bots"));
@@ -516,7 +528,7 @@ function loadGhost(race) {
 }
 
 function pushSnap(e, ts, a) {
-  const s = { ts, x: a[1], z: a[2], h: a[3], vx: a[4], vz: a[5], w: a[6], steer: a[7], fl: a[8], total: a[9], dm: a[10] || 0 };
+  const s = { ts, x: a[1], z: a[2], h: a[3], vx: a[4], vz: a[5], w: a[6], steer: a[7], fl: a[8], total: a[9], dm: a[10] || 0, y: a[11] || 0 };
   const last = e.snaps[e.snaps.length - 1];
   if (last && ts <= last.ts) return;
   const recv = netNow();
@@ -553,6 +565,11 @@ function applyRemote(e, now) {
   c.dmg.f = (dm & 15) / 15; c.dmg.r = ((dm >> 4) & 15) / 15; c.dmg.l = ((dm >> 8) & 15) / 15; c.dmg.rt = ((dm >> 12) & 15) / 15; c.dmg.e = ((dm >> 16) & 15) / 15;
   c.total = B.total; c.idx = wrap(B.total, S.race.T.n); c.elev = S.race.T.y[c.idx]; c.speed = Math.hypot(c.vx, c.vz);
   c.lat = (c.x - S.race.T.x[c.idx]) * S.race.T.nx[c.idx] + (c.z - S.race.T.z[c.idx]) * S.race.T.nz[c.idx];
+  c.y = B.y || 0;
+  const T = S.race.T;
+  if (!Number.isFinite(c.x) || !Number.isFinite(c.z) || Math.abs(c.lat) > T.half + 80 && (c.y || 0) < 1.2) {
+    respawn(c, T); e.snaps.length = 0; e.lastSeen = performance.now();
+  }
 }
 
 // ---------- race control ----------
@@ -1079,7 +1096,7 @@ function netSend(race, now, dt) {
     if (race.sendT <= 0) {
       race.sendT = Math.max(-0.05, race.sendT) + 1 / 30; const arr = [];
       const q = (v) => Math.round(clamp(v, 0, 1) * 15);
-      for (const e of race.cars) if (owns(e) && !e.hide) { const c = e.c, D = c.dmg; arr.push([e.id, +c.x.toFixed(2), +c.z.toFixed(2), +c.h.toFixed(3), +c.vx.toFixed(1), +c.vz.toFixed(1), +c.w.toFixed(2), +c.steer.toFixed(2), (c.boosting ? 1 : 0) | (c.brk > 0.1 ? 2 : 0) | (c.drs ? 4 : 0) | (c.retired ? 8 : 0) | (c.thr > 0.2 ? 16 : 0) | (c.slip > 0.4 ? 32 : 0) | (c.respawned > 0 ? 64 : 0) | (c.surf === 2 ? 128 : 0), c.total, q(D.f) | (q(D.r) << 4) | (q(D.l) << 8) | (q(D.rt) << 12) | (q(D.e) << 16)]); }
+      for (const e of race.cars) if (owns(e) && !e.hide) { const c = e.c, D = c.dmg; arr.push([e.id, +c.x.toFixed(2), +c.z.toFixed(2), +c.h.toFixed(3), +c.vx.toFixed(1), +c.vz.toFixed(1), +c.w.toFixed(2), +c.steer.toFixed(2), (c.boosting ? 1 : 0) | (c.brk > 0.1 ? 2 : 0) | (c.drs ? 4 : 0) | (c.retired ? 8 : 0) | (c.thr > 0.2 ? 16 : 0) | (c.slip > 0.4 ? 32 : 0) | (c.respawned > 0 ? 64 : 0) | (c.surf === 2 ? 128 : 0), c.total, q(D.f) | (q(D.r) << 4) | (q(D.l) << 8) | (q(D.rt) << 12) | (q(D.e) << 16), +((c.y || 0).toFixed(2))]); }
       if (arr.length) net.send({ t: "s", ts: Math.round(now - acc * 1000), c: arr });
     }
   } else race.outHits.length = 0;

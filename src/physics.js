@@ -13,6 +13,8 @@ export const CLASSES = {
   // late-1960s Grand Prix car: ~410 hp in ~500 kg, no wings, narrow tyres, drum-era braking. No hybrid, no active aero.
   // About 1.15 g everywhere (no downforce), so it slides: lateral grip builds slowly and the rear steps out under power.
   classic: { id: "classic", name: "Classic", g0: 11.5, gk: 0.0003, power: 600, traction: 7.5, drag: 0.00105, brake: 11, regen: 0.3, vtop: 82, margin: 0.8, noErs: true, noAero: true, loose: 1 },
+  // Fan tribute, not a product: electric coupe with cold-gas thrusters. Hold boost to climb; release to settle back onto the road.
+  tesla: { id: "tesla", name: "Roadster", g0: 15.2, gk: 0.0014, power: 420, traction: 16, drag: 0.00042, brake: 18, regen: 2.6, vtop: 96, margin: 0.86, flight: true },
 };
 export const gripOf = (cls, v) => cls.g0 + cls.gk * v * v;
 
@@ -23,12 +25,12 @@ export function makeCar(id, cls = CLASSES.gt) {
     idx: 0, lat: 0, total: 0, offT: 0, y: 0, bump: 0, speed: 0, wrong: 0, respawned: 0,
     dmg: { f: 0, r: 0, l: 0, rt: 0, e: 0 }, hits: [], retired: false, tl: false,
     // driver settings and car state: active aero, brake bias, ERS mode, tyre temperatures (FL, FR, RL, RR, deg C)
-    aeroAuto: true, aeroReq: false, aeroOpen: false, bias: 0.56, ers: 1, tt: [86, 86, 84, 84], tg: [1, 1, 1, 1], aeroK: 0, lockF: 0, lockR: 0, overtake: false,
+    aeroAuto: true, aeroReq: false, aeroOpen: false, bias: 0.56, ers: 1, tt: [86, 86, 84, 84], tg: [1, 1, 1, 1], aeroK: 0, lockF: 0, lockR: 0, overtake: false, vy: 0,
   };
 }
 
 export function placeCar(c, pose) {
-  c.x = pose.x; c.z = pose.z; c.h = pose.h; c.vx = c.vz = c.w = c.steer = 0; c.y = 0; c.offT = 0; c.slip = 0;
+  c.x = pose.x; c.z = pose.z; c.h = pose.h; c.vx = c.vz = c.w = c.steer = 0; c.y = 0; c.vy = 0; c.offT = 0; c.slip = 0;
   if (pose.i != null) c.idx = pose.i;
 }
 
@@ -64,11 +66,13 @@ export function stepCar(c, inp, dt, T, opts = {}) {
   const fx = Math.cos(c.h), fz = Math.sin(c.h), rx = -fz, rz = fx;
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
   const v = Math.hypot(vf, vl);
+  const air = !!(cls.flight && (c.y || 0) > 1.2);
 
   // surface
   const al = Math.abs(c.lat);
   let surfGrip = 1, extraDrag = 0; c.surf = 0;
-  if (al > T.half + 1.6) { c.surf = 2; surfGrip = 0.6; extraDrag = 0.2 * v + 2; }
+  if (air) { c.tl = false; }
+  else if (al > T.half + 1.6) { c.surf = 2; surfGrip = 0.6; extraDrag = 0.2 * v + 2; }
   else if (al > T.half - 0.5) { c.surf = 1; surfGrip = 0.94; }
   c.tl = al > T.half + CAR_HALF_W + 0.15; // all four wheels beyond the white line
   const D = c.dmg, perf = dm === 2;
@@ -142,7 +146,7 @@ export function stepCar(c, inp, dt, T, opts = {}) {
   const pmul = (c.boosting ? E.mult + (c.overtake ? 0.08 : 0) : 1) * (perf ? 1 - 0.35 * D.e : 1);
   if (thr > 0) acc += thr * Math.min(cls.traction * surfGrip, cls.power * pmul / Math.max(Math.abs(vf), 1));
   const regen = vf > 8 ? cls.regen * Math.max(0, 1 - thr * 6 - brk * 6) : 0; // lift-off regeneration / engine braking
-  const drag = cls.drag * (1 - 0.28 * c.aeroK) * (1 - 0.35 * c.tow) * (perf ? 1 + 0.25 * D.f : 1) * v * v + extraDrag + 0.25 + regen;
+  const drag = cls.drag * (air ? 0.55 : 1) * (1 - 0.28 * c.aeroK) * (1 - 0.35 * c.tow) * (perf ? 1 + 0.25 * D.f : 1) * v * v + extraDrag + 0.25 + regen;
   const brakeA = brk * Math.min(cls.brake, G) * (1 - 0.14 * c.lockF - 0.1 * c.lockR); // a locked tyre stops worse than a rolling one
   if (inp.reverse && vf < 2 && !c.retired) acc = -6 * surfGrip;
   if (T.gy) acc -= 9.81 * T.gy[c.idx]; // ramps: gravity slows you uphill and pushes you down the other side
@@ -187,7 +191,7 @@ export function stepCar(c, inp, dt, T, opts = {}) {
   c.elev = T.y[c.idx]; // road height (the bridge at Suzuka)
   // barriers
   const lim = (c.lat > 0 ? T.wp[c.idx] : T.wm[c.idx]) - 1.1;
-  if (Math.abs(c.lat) > lim && Math.abs(c.lat) < lim + 12) {
+  if (!air && Math.abs(c.lat) > lim && Math.abs(c.lat) < lim + 12) {
     const sgn = Math.sign(c.lat), nx = T.nx[c.idx] * sgn, nz = T.nz[c.idx] * sgn, pen = Math.abs(c.lat) - lim;
     c.x -= nx * pen; c.z -= nz * pen; c.lat = sgn * lim;
     const vn = c.vx * nx + c.vz * nz;
@@ -203,10 +207,20 @@ export function stepCar(c, inp, dt, T, opts = {}) {
   c.total += d;
   c.wrong = (T.tx[c.idx] * c.vx + T.tz[c.idx] * c.vz) < -4 ? c.wrong + dt : 0;
 
-  // beached far from the circuit for too long: back to the tarmac
-  const far = Math.abs(c.lat) > T.half + 30 || Math.hypot(c.x - T.x[c.idx], c.z - T.z[c.idx]) > T.half + 34;
+  // cold-gas thrusters: boost climbs, releasing the button settles you back onto the road
+  if (cls.flight) {
+    const lift = c.boosting ? 26 : -14;
+    c.vy = clamp((c.vy || 0) + lift * dt, -18, 20);
+    c.y = Math.max(0, (c.y || 0) + c.vy * dt);
+    if (c.y <= 0) { c.y = 0; c.vy = Math.max(0, c.vy); }
+    if (c.y > 42) { c.y = 42; c.vy = Math.min(0, c.vy); }
+  } else { c.y = 0; c.vy = 0; }
+
+  // beached far from the circuit for too long: back to the tarmac (flying is not beached)
+  const grounded = (c.y || 0) < 1.2;
+  const far = !Number.isFinite(c.x) || !Number.isFinite(c.z) || (c.y || 0) > 60 || (grounded && (Math.abs(c.lat) > T.half + 22 || Math.hypot(c.x - T.x[c.idx], c.z - T.z[c.idx]) > T.half + 26));
   c.offT = far ? c.offT + dt : 0;
-  if (c.offT > 2.5) respawn(c, T);
+  if (c.offT > 1.2) respawn(c, T);
 }
 
 // Car-to-car. If `bOwned` is false, b is a remote car: only a moves (b's owner resolves the other half).
@@ -214,6 +228,7 @@ export function stepCar(c, inp, dt, T, opts = {}) {
 export function collideCars(a, b, bOwned, opts = {}) {
   if (a.respawned > 0 || b.respawned > 0) return null;
   if (Math.abs((a.elev || 0) - (b.elev || 0)) > 3) return null; // one on the bridge, one under it
+  if (Math.abs((a.y || 0) - (b.y || 0)) > 3) return null; // one flying, one on the road
   const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), rr = CAR_R * 2;
   if (d >= rr || d === 0) return null;
   const nx = dx / d, nz = dz / d, pen = rr - d, dm = opts.damage ?? 2;

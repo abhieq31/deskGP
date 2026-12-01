@@ -15,6 +15,8 @@ export const CLASSES = {
   classic: { id: "classic", name: "Classic", g0: 11.5, gk: 0.0003, power: 600, traction: 7.5, drag: 0.00105, brake: 11, regen: 0.3, vtop: 82, margin: 0.8, noErs: true, noAero: true, loose: 1 },
   // Fan tribute, not a product: electric coupe with cold-gas thrusters. Hold boost to climb; release to settle back onto the road.
   tesla: { id: "tesla", name: "Roadster", g0: 15.2, gk: 0.0014, power: 420, traction: 16, drag: 0.00042, brake: 18, regen: 2.6, vtop: 96, margin: 0.86, flight: true },
+  // Original comic-suit flyer. Not a Marvel character or mark. Space climbs and shoves; release holds altitude; brake comes down.
+  arc: { id: "arc", name: "Arc Suit", g0: 14.2, gk: 0.0011, power: 460, traction: 15, drag: 0.00038, brake: 17, regen: 2.4, vtop: 100, margin: 0.84, flight: "hover" },
 };
 export const gripOf = (cls, v) => cls.g0 + cls.gk * v * v;
 
@@ -207,8 +209,20 @@ export function stepCar(c, inp, dt, T, opts = {}) {
   c.total += d;
   c.wrong = (T.tx[c.idx] * c.vx + T.tz[c.idx] * c.vz) < -4 ? c.wrong + dt : 0;
 
-  // cold-gas thrusters: boost climbs, releasing the button settles you back onto the road
-  if (cls.flight) {
+  // Roadster falls when you let go. Arc Suit holds the altitude you climbed to until you brake.
+  if (cls.flight === "hover") {
+    if (c.boosting) c.vy = clamp((c.vy || 0) + 32 * dt, -8, 22);
+    else if (c.brk > 0.35) c.vy = clamp((c.vy || 0) - 28 * dt, -22, 8);
+    else c.vy = (c.vy || 0) * Math.max(0, 1 - 8 * dt);
+    c.y = Math.max(0, (c.y || 0) + c.vy * dt);
+    if (c.y <= 0) { c.y = 0; c.vy = Math.max(0, c.vy); }
+    if (c.y > 48) { c.y = 48; c.vy = Math.min(0, c.vy); }
+    if (c.boosting && c.y > 0.4) {
+      c.vx += Math.cos(c.h) * 16 * dt; c.vz += Math.sin(c.h) * 16 * dt;
+      const sp = Math.hypot(c.vx, c.vz);
+      if (sp > 115) { c.vx *= 115 / sp; c.vz *= 115 / sp; }
+    }
+  } else if (cls.flight) {
     const lift = c.boosting ? 26 : -14;
     c.vy = clamp((c.vy || 0) + lift * dt, -18, 20);
     c.y = Math.max(0, (c.y || 0) + c.vy * dt);

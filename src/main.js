@@ -368,7 +368,7 @@ function renderLobby() {
   const pb = store.get(`pb3:${D.id}:${R.cfg.cls}`, null);
   setText("#trkblurb", D.blurb + (pb ? ` Your best: ${fmt(pb.t)}.` : ""));
   const pick = (k) => (v) => setCfg(k, v);
-  const mt = teamOf(prefs.team), CARS = [["gt", "Electric GT", "Instant torque"], ["f1", "Formula", "2026 car, active aero"], ["classic", "Classic", "1967: no wings, it slides"], ["tesla", "Roadster", "Hold Space to fly"]];
+  const mt = teamOf(prefs.team), CARS = [["gt", "Electric GT", "Instant torque"], ["f1", "Formula", "2026 car, active aero"], ["classic", "Classic", "1967: no wings, it slides"], ["tesla", "Roadster", "Hold Space to fly"], ["arc", "Arc Suit", "Hover. Brake to land"]];
   seg($("#o-cls"), CARS.map(([id, nm, sub]) => [id, `${carIcon(id, mt.body, mt.accent)}<b>${nm}</b><small>${sub}</small>`]), R.cfg.cls, pick("cls"));
   seg($("#o-laps"), [[1, "1 lap"], [3, "3"], [5, "5"], [10, "10"]], R.cfg.laps, pick("laps"));
   seg($("#o-bots"), [0, 3, 5, 7, 9].map((b) => [b, String(b)]), R.cfg.bots, pick("bots"));

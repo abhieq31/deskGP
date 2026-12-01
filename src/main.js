@@ -247,7 +247,7 @@ function renderMenu() {
   $("#join").classList.toggle("primary", !!hc); $("#solo").classList.toggle("primary", !hc);
   $("#join").textContent = hc ? `Join ${formatRoomCode(hc)}` : "Join";
   $("#havecode").hidden = !!hc || S.codeOpen; $("#code").hidden = $("#join").hidden = !hc && !S.codeOpen;
-  $("#menu .tag").textContent = hc ? `You're invited to room ${formatRoomCode(hc)}.` : "Formula racing in a browser tab.";
+  $("#menu .tag").textContent = hc ? `You're invited to room ${formatRoomCode(hc)}.` : "Electric. Real circuits. It flies.";
   if (hc) $(".joinrow").after($(".btns")); else $(".btns").after($(".joinrow")); // invited: Join comes first
   const ch = S.challenge, box = $("#chal"), ti = ch ? TRACKS.findIndex((d) => d.id === ch.track) : -1;
   box.hidden = !(ch && ti >= 0);

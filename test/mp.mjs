@@ -13,7 +13,7 @@ for (let i = 0; i < N; i++) {
   p.on("console", (m) => { if (m.type() === "error") console.log(`[p${i} error]`, m.text().slice(0, 200)); });
   p.on("pageerror", (e) => console.log(`[p${i} pageerror]`, e.message, (e.stack || "").split("\n")[1]));
   if (process.env.NORTC) await p.addInitScript(() => { delete window.RTCPeerConnection; });
-  await p.addInitScript(() => { try { localStorage.setItem("deskgp:prefs3", JSON.stringify({ gfx: 0, sound: false })); if (!localStorage.getItem("deskgp:cfg5")) localStorage.setItem("deskgp:cfg5", JSON.stringify({ track: 3, laps: 1, bots: 1, diff: 1, cls: "f1", rules: "casual" })); } catch {} });
+  await p.addInitScript(() => { try { localStorage.setItem("deskgp:prefs3", JSON.stringify({ gfx: 0, sound: false, v7: true })); if (!localStorage.getItem("deskgp:cfg5")) localStorage.setItem("deskgp:cfg5", JSON.stringify({ track: 3, laps: 1, bots: 1, diff: 1, cls: "f1", rules: "casual" })); } catch {} });
 }
 const [host, ...guests] = pages;
 await host.goto(url); await host.fill("#name", "Host"); await host.click("#create"); await host.waitForTimeout(1500);

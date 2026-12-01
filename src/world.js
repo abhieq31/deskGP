@@ -684,9 +684,16 @@ export function createWorld(canvas) {
         decal(decalTex(title, "#ffffff"), 1.0, 0.18, -2.12, 1.06, 0, -Math.PI / 2, -0.75);
       }
       flap = parts.spoiler = add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 1.5), dark), -2.3, 1.08, 0, tilt, false);
-      if (clsId === "tesla" && !ghost) {
-        const thrMat = new THREE.MeshBasicMaterial({ color: 0x49b6ff, transparent: true, opacity: 0.15, toneMapped: false, depthWrite: false });
-        parts.thrust = [-0.7, 0.7].map((z) => add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 0.35, 10), thrMat), -1.7, 0.15, z, tilt, false));
+      if ((clsId === "tesla" || clsId === "arc") && !ghost) {
+        const hot = clsId === "arc" ? 0xffb020 : 0x49b6ff;
+        const thrMat = new THREE.MeshBasicMaterial({ color: hot, transparent: true, opacity: 0.15, toneMapped: false, depthWrite: false });
+        const spots = clsId === "arc" ? [[1.6, -0.55], [1.6, 0.55], [-1.55, -0.7], [-1.55, 0.7]] : [[-1.7, -0.7], [-1.7, 0.7]];
+        parts.thrust = spots.map(([x, z]) => add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, 0.32, 10), thrMat), x, 0.16, z, tilt, false));
+        if (clsId === "arc") {
+          const chest = add(new THREE.Mesh(new THREE.CircleGeometry(0.16, 12), thrMat), 0.85, 0.62, 0, tilt, false);
+          chest.rotation.y = Math.PI / 2;
+          parts.thrust.push(chest);
+        }
       }
     } else {
       const tub = add(new THREE.Mesh(ghost ? cached("f1t", () => shell(F1_TUB, 0.62, f1Taper, 0.06)) : shell(F1_TUB, 0.62, f1Taper, 0.06), paint), 0, 0, 0, tilt, false); deform.push(tub);

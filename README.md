@@ -11,6 +11,8 @@ Grand Prix racing in the browser. Race friends with a room code, or a full AI gr
 **Vision:** the racing game you reach for between two meetings and are still playing years later, because the
 driving is honest and there is always a tenth to find.
 
+This is specific knowledge applied to a narrow constraint: a real-feeling open-wheel race that fits in a browser tab, needs no account or install, and works on a work laptop between meetings. Code is the leverage — one self-contained HTML file that runs anywhere, forever, with zero marginal cost. Authenticity means original circuits to the metre, original car physics and feel, and team crests drawn by hand rather than borrowed logos. The long-term game is the skill that compounds: every tenth you find stays on that device.
+
 How we decide what goes in (and, more often, what stays out):
 
 1. **One obvious thing per screen.** Home has one big button: Race. The lobby has one: Lights out. Results: Race again.

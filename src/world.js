@@ -820,13 +820,12 @@ export function createWorld(canvas) {
 
   // ---------- lineup studio: drivers posed in front of their cars (before the race, and the podium after) ----------
   const lineScene = new THREE.Scene(), lineCam = new THREE.PerspectiveCamera(32, 16 / 9, 0.5, 400);
-  { const bg = canvasTex(1024, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#0d1220"); gr.addColorStop(0.55, "#1a2236"); gr.addColorStop(1, "#06080d"); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${rnd(0.02, 0.07)})`; g.fillRect(rnd(0, w), rnd(0, h * 0.6), rnd(40, 160), 2); } });
+  { const bg = canvasTex(1024, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#9ec4e4"); gr.addColorStop(0.42, "#d7e4ee"); gr.addColorStop(0.62, "#c5bfb2"); gr.addColorStop(1, "#8d8a82"); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 40, 48, 1, true), new THREE.MeshBasicMaterial({ map: bg, side: THREE.BackSide, fog: false })); wall.position.y = 14; lineScene.add(wall);
-    const floorT = canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#1c1e23"; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = rnd(26, 52); g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(rnd(0, w), rnd(0, h), 1.5, 1.5); } g.fillStyle = "rgba(255,255,255,.55)"; for (let x = 0; x < w; x += 128) g.fillRect(x, 0, 3, h); }, { repeat: [6, 6] });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 48), std({ map: floorT, roughness: 0.35, metalness: 0.2, envMapIntensity: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; lineScene.add(floor);
-    lineScene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1410, 0.8));
-    const key = new THREE.DirectionalLight(0xfff2e0, 3.2); key.position.set(4, 12, 9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -12, right: 12, top: 8, bottom: -8, near: 1, far: 40 }); key.shadow.bias = -0.0004; lineScene.add(key);
-    const rimA = new THREE.PointLight(0x4aa3ff, 60, 30, 1.6); rimA.position.set(-9, 4, -6); const rimB = new THREE.PointLight(0xff4a4a, 60, 30, 1.6); rimB.position.set(9, 4, -6); lineScene.add(rimA, rimB);
+    const floorT = canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#b7b3aa"; g.fillRect(0, 0, w, h); for (let i = 0; i < 7000; i++) { const v = rnd(150, 196); g.fillStyle = `rgba(${v},${v - 4},${v - 8},.45)`; g.fillRect(rnd(0, w), rnd(0, h), 2, 2); } g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 3; for (let y = 40; y < h; y += 86) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } }, { repeat: [4, 4] });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 48), std({ map: floorT, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.25 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; lineScene.add(floor);
+    lineScene.add(new THREE.HemisphereLight(0xe7f1ff, 0x8a7a62, 1.15));
+    const key = new THREE.DirectionalLight(0xfff4e4, 3.4); key.position.set(8, 16, 10); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -12, right: 12, top: 8, bottom: -8, near: 1, far: 40 }); key.shadow.bias = -0.0004; lineScene.add(key);
   }
   let lineGroup = null, lineT = 0, lineSlots = [];
   W.showLineup = function (entries, clsId) {

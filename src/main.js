@@ -227,6 +227,45 @@ function miniCar(t) {
   return `<svg viewBox="0 0 124 38" aria-hidden="true"><path d="M5 9h15v4H5z" fill="${d}"/><path d="M4 7h3v17H4z" fill="${a}"/><path d="M17 27 22 15c6-3 14-4 22-4l9 3h7l3-3 4 0 2 4 30 7 14 4v3H17z" fill="${b}"/><path d="M40 24c10-2 24-2 40 0l-2 3H42z" fill="${d}" opacity=".35"/><path d="M24 22h70l12 3H24z" fill="${a}" opacity=".9"/><circle cx="66" cy="12.5" r="3.3" fill="${a}"/><path d="M58 13.5c4-4 10-4 14 0" stroke="${d}" stroke-width="1.6" fill="none"/><path d="M98 28h22v3H96z" fill="${d}"/><path d="M117 24h3v7h-3z" fill="${a}"/><g fill="${d}"><circle cx="28" cy="27" r="9"/><circle cx="96" cy="28" r="8"/></g><g fill="none" stroke="#e8c400" stroke-width="1"><circle cx="28" cy="27" r="7.4"/><circle cx="96" cy="28" r="6.6"/></g><g fill="#2a2d33"><circle cx="28" cy="27" r="5"/><circle cx="96" cy="28" r="4.4"/></g></svg>`;
 }
 function rankOf(xp) { let r = RANKS[0]; for (const x of RANKS) if (xp >= x[0]) r = x; return r[1]; }
+function season() { return store.get("season1", null) || { round: 0, you: 0, starts: 0, drivers: {}, form: {}, streak: 0, day: "" }; }
+function saveSeason(s) { store.set("season1", s); }
+function touchStreak(s) {
+  const day = new Date().toISOString().slice(0, 10), prev = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  if (s.day === day) return s;
+  s.streak = s.day === prev ? (s.streak || 0) + 1 : 1; s.day = day; return s;
+}
+function seasonKey(o) { return o.id === me.id ? "you" : (o.code || codeOf(o.name)); }
+function seasonPlace(s) {
+  const table = [["you", s.you || 0], ...Object.entries(s.drivers || {}).map(([k, d]) => [k, d.pts || 0])].sort((a, b) => b[1] - a[1]);
+  return { place: Math.max(1, table.findIndex((x) => x[0] === "you") + 1), table };
+}
+function seasonLine() {
+  const s = season(); if (!s.round) return "";
+  const { place } = seasonPlace(s);
+  return `Round ${s.round} · P${place} in the season · ${s.you || 0} pts${s.streak > 1 ? ` · ${s.streak}-day run` : ""}`;
+}
+function noteSeason(res) {
+  if (res.quali || res.seasonNoted) return;
+  res.seasonNoted = true;
+  const s = touchStreak(season());
+  s.round = (s.round || 0) + 1; s.starts = (s.starts || 0) + 1;
+  res.order.forEach((o, i) => {
+    const pts = o.ret ? 0 : (POINTS[i] || 0), key = seasonKey(o);
+    if (key === "you") s.you = (s.you || 0) + pts;
+    else { const d = s.drivers[key] || { pts: 0 }; d.pts = (d.pts || 0) + pts; d.name = o.name; d.team = o.team; s.drivers[key] = d; }
+    const f = s.form[key] || []; f.unshift(o.ret ? "R" : String(i + 1)); s.form[key] = f.slice(0, 5);
+  });
+  saveSeason(s);
+}
+function rosterBoard(grid) {
+  const s = season();
+  return `<div class="roster"><div class="roster-h"><span></span><span></span><span>ENTRY</span><span>FORM</span><span>PTS</span></div>${grid.map((x, i) => {
+    const key = x.id === me.id ? "you" : codeOf(x.name);
+    const pts = key === "you" ? (s.you || 0) : (s.drivers[key]?.pts || 0);
+    const form = (s.form[key] || []).join(" ");
+    return `<div class="roster-r${x.id === me.id ? " me" : ""}"><b>${i + 1}</b><i style="background:${esc(uiColor(teamOf(x.team)))}"></i><span><em>${x.num || ""}</em>${esc(x.name)}</span><small>${esc(form || "—")}</small><strong>${pts}</strong></div>`;
+  }).join("")}</div>`;
+}
 // Home: one obvious action (Race). Who you are sits on one line you can open; joining by code hides behind a link.
 function renderDriver() {
   const t = teamOf(prefs.team), ti = TEAMS.indexOf(t);
@@ -240,7 +279,8 @@ function renderMenu() {
   renderDriver();
   const open = !prefs.name && !prefs.races; // first visit: show who you are; afterwards it is one tap away
   $("#driveredit").hidden = !open && !S.editOpen; $("#driver").setAttribute("aria-expanded", String(!$("#driveredit").hidden));
-  $("#career").textContent = prefs.races ? `${rankOf(prefs.xp)} · ${prefs.xp} points · ${prefs.wins} win${prefs.wins === 1 ? "" : "s"} from ${prefs.races} starts` : "";
+  const sea = seasonLine();
+  $("#career").textContent = [sea, prefs.races ? `${rankOf(prefs.xp)} · ${prefs.wins} win${prefs.wins === 1 ? "" : "s"} from ${prefs.races} starts` : ""].filter(Boolean).join(" · ");
   const hc = parseRoomCode(location.hash); if (hc) $("#code").value = formatRoomCode(hc);
   // opened from an invite link: the one thing to do is join, so make that the obvious button
   $("#menu").classList.toggle("invited", !!hc);
@@ -394,7 +434,11 @@ function buildGrid(order) {
   let grid = mem.slice(0, MAXCARS).map((m) => ({ id: m.id, name: m.name, team: m.team, color: uiColor(teamOf(m.team)), num: m.num, kind: "h" }));
   // the AI drivers are the real grid, team by team; a human takes one of the two seats in the team they picked
   const pool = botPool(mem);
-  for (let i = 0; i < nb && i < pool.length; i++) { const [[name, , num], t] = pool[i]; grid.push({ id: "bot" + i, name, team: t.id, color: uiColor(t), num, kind: "b", skill: DIFFS[R.cfg.diff].skill * (1 - 0.006 * ((i * 7) % 5)), seed: Math.random() }); }
+  for (let i = 0; i < nb && i < pool.length; i++) {
+    const [[name, , num], t] = pool[i], key = codeOf(name), s = season();
+    const edge = clamp(((s.drivers[key]?.pts || 0) - (s.you || 0)) / 80, -0.06, 0.1);
+    grid.push({ id: "bot" + i, name, team: t.id, color: uiColor(t), num, kind: "b", skill: DIFFS[R.cfg.diff].skill * (1 - 0.006 * ((i * 7) % 5) + edge), seed: Math.random() });
+  }
   if (order) grid.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
   else grid = grid.map((g) => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   return grid;
@@ -983,6 +1027,7 @@ function hostFinish(race, raceT) {
 let qTimer = null;
 function showResults(res, skipPodium) {
   const R = S.room; if (!R) return;
+  if (!res.quali) noteSeason(res);
   if (!res.quali && !skipPodium && !res.podiumShown) { res.podiumShown = true; return showPodium(res); }
   R.phase = "lobby";
   const myI = res.order.findIndex((o) => o.id === me.id), lead = res.order[0];
@@ -1006,12 +1051,14 @@ function showResults(res, skipPodium) {
     const total = items.reduce((a, x) => a + x[1], 0);
     skill = { items, total, gained, clean, laps: mine.lapsDone };
     prefs.races++; prefs.xp += total; if (myI === 0 && !mo.ret) prefs.wins++; savePrefs();
+    const s = season(), { place } = seasonPlace(s);
+    skill.place = place; skill.you = s.you || 0; skill.round = s.round;
   }
   $("#res-sub").textContent = `${res.track.toUpperCase()} \u00b7 ${res.laps || ""} LAP${res.laps === 1 ? "" : "S"} \u00b7 CLASSIFICATION`;
   $("#res-title").textContent = mo ? (mo.ret ? "RETIRED" : myI === 0 ? "RACE WINNER" : myI <= 2 ? `P${myI + 1} \u00b7 PODIUM` : myI <= 9 ? `P${myI + 1} \u00b7 POINTS` : `P${myI + 1}`) : `${lead.name} wins`;
   const fastest = res.order.find((o) => o.fast);
   $("#res-table").innerHTML = `<div class="rr hd"><b>POS</b><i></i><span>DRIVER</span><span class="t">TIME / GAP</span><span class="pn"></span><span class="bl">BEST LAP</span><span class="p">PTS</span></div>` + res.order.map((o, i) => `<div class="rr${o.id === me.id ? " me" : ""}" style="animation-delay:${i * 45}ms"><b>${o.ret ? "DNF" : i + 1}</b>${o.team ? crest(teamOf(o.team), 20, TEAMS.indexOf(teamOf(o.team))) : `<i style="background:${esc(o.color)}"></i>`}<span><em class="no">${o.num ?? ""}</em> ${esc(o.name)} <small>${esc(o.code)}${o.kind === "b" ? " \u00b7 AI" : ""}</small></span><span class="t">${o.ret ? "RETIRED" : o.laps < lead.laps ? `+${lead.laps - o.laps} LAP${lead.laps - o.laps > 1 ? "S" : ""}` : o.time == null ? "-" : i === 0 ? fmt(o.time) : "+" + (o.time - lead.time).toFixed(3)}</span><span class="pn">${o.pen ? `+${o.pen}s` : ""}</span><span class="bl${o.fast ? " fast" : ""}">${o.best ? fmt(o.best) : ""}</span><span class="p">${o.pts || ""}</span></div>`).join("")
-    + (skill ? `<div class="yr"><div><b>YOUR RACE</b><p>Started P${mo.grid} \u00b7 finished ${mo.ret ? "DNF" : "P" + (myI + 1)}${skill.gained > 0 ? ` <em class="g">\u25b2${skill.gained}</em>` : skill.gained < 0 ? ` <em class="r">\u25bc${-skill.gained}</em>` : ""}</p><p>Best lap ${fmt(mo.best)}${fastest && fastest.id !== me.id && mo.best ? ` \u00b7 +${(mo.best - fastest.best).toFixed(3)} to fastest` : mo.fast ? " \u00b7 fastest lap" : ""}</p><p>${skill.clean}/${skill.laps} clean laps \u00b7 ${mine.ovt} overtake${mine.ovt === 1 ? "" : "s"} \u00b7 top ${Math.round(mine.top * 3.6)} km/h${race.react != null ? ` \u00b7 reaction ${race.react.toFixed(3)}s` : ""}</p></div><div><b>SKILL POINTS +${skill.total}</b>${skill.items.map(([k, v]) => `<p>${k}<span>+${v}</span></p>`).join("")}<p class="rk">${rankOf(prefs.xp)} \u00b7 ${prefs.xp} career</p></div></div>` : "");
+    + (skill ? `<div class="yr"><div><b>YOUR RACE</b><p>Started P${mo.grid} \u00b7 finished ${mo.ret ? "DNF" : "P" + (myI + 1)}${skill.gained > 0 ? ` <em class="g">\u25b2${skill.gained}</em>` : skill.gained < 0 ? ` <em class="r">\u25bc${-skill.gained}</em>` : ""}</p><p>Best lap ${fmt(mo.best)}${fastest && fastest.id !== me.id && mo.best ? ` \u00b7 +${(mo.best - fastest.best).toFixed(3)} to fastest` : mo.fast ? " \u00b7 fastest lap" : ""}</p><p>${skill.clean}/${skill.laps} clean laps \u00b7 ${mine.ovt} overtake${mine.ovt === 1 ? "" : "s"} \u00b7 top ${Math.round(mine.top * 3.6)} km/h${race.react != null ? ` \u00b7 reaction ${race.react.toFixed(3)}s` : ""}</p></div><div><b>SKILL POINTS +${skill.total}</b>${skill.items.map(([k, v]) => `<p>${k}<span>+${v}</span></p>`).join("")}<p class="rk">${rankOf(prefs.xp)} · round ${skill.round} · P${skill.place} · ${skill.you} season pts</p></div></div>` : "");
   $("#res-msg").textContent = fastest ? `Fastest lap: ${fastest.name} ${fmt(fastest.best)}` : "";
   $("#res-next").textContent = isHost() ? "Race again" : "Back to lobby"; $("#res-lobby").hidden = !isHost();
   const cb = $("#res-chal"); cb.hidden = !race || !challengeLink(race.go.cfg.track, race.cls.id);
@@ -1038,7 +1085,7 @@ function startIntro(race) {
   pick.sort((a, b) => g.indexOf(a) - g.indexOf(b));
   world.showLineup(pick.map((x) => ({ team: teamOf(x.team), number: x.num })), race.cls.id);
   const tags = pick.map((x) => ({ top: `P${g.indexOf(x) + 1}`, name: x.name + (x.id === me.id ? " (you)" : ""), team: teamOf(x.team).name, color: uiColor(teamOf(x.team)), ink: teamOf(x.team).ink }));
-  const tick = () => { const left = Math.ceil((race.go.at - 800 - netNow()) / 1000); if (left <= 0 || left > 15 || S.race !== race) { closeLineup(); world.snapCamera(); return; } lineupOverlay(race.T.def.name.toUpperCase(), `${race.laps} LAP${race.laps === 1 ? "" : "S"} \u00b7 ${race.cls.name.toUpperCase()} \u00b7 ${race.gp ? "GRAND PRIX RULES" : "CASUAL"}`, tags, "", `Lights out in ${left}`, null); };
+  const tick = () => { const left = Math.ceil((race.go.at - 800 - netNow()) / 1000); if (left <= 0 || left > 15 || S.race !== race) { closeLineup(); world.snapCamera(); return; } const s = season(); lineupOverlay(race.T.def.name, `ROUND ${s.round + 1} · ${race.laps} LAP${race.laps === 1 ? "" : "S"} · ${race.cls.name.toUpperCase()}`, tags, rosterBoard(g), `Lights out in ${left}`, null); };
   tick(); clearInterval(luTimer); luTimer = setInterval(tick, 250);
 }
 const rating = (o, i) => Math.round(clamp(55 + ((o.grid || i + 1) - (i + 1)) * 4 + (o.ovt || 0) * 2 + (o.clean || 0) * 2 + (i === 0 ? 10 : 0) - (o.pen || 0) - (o.ret ? 30 : 0), 10, 99));

@@ -1,4 +1,4 @@
-// The best-lap chase: clock starts at the line, a hitch does not freeze the tape, playback interpolates.
+// The best-lap chase: clock starts at the line, a hitch keeps its place in the tape, playback interpolates.
 import assert from "node:assert/strict";
 import { lapClock, noteSample, sampleGhost } from "../src/ghost.js";
 
@@ -13,8 +13,13 @@ const before = rec.length;
 for (let i = 0; i < 80; i++) recT = noteSample(rec, recT, 0.05, 1, 0, 0);
 assert.equal(rec.length, before, "samples inside the same tenth do not pile up");
 recT = noteSample(rec, recT, 5, 50, 0, 0);
-assert.equal(rec.length, 6, "a hitch records the new point once, not a smear of copies");
-assert.ok(recT > 5, "the next sample is due after the hitch");
+assert.equal(rec.length, 51 * 3, "a hitch holds the last point across the missed tenths");
+assert.equal(rec[3], 0, "the gap stays on the last real point, not the post-hitch one");
+assert.equal(rec[50 * 3], 50, "the new point lands at 5.0s, not in the next slot");
+assert.equal(recT, 5.1, "the next sample is due after the hitch");
+assert.equal(sampleGhost(rec, 0.4).x, 0, "playback before the hitch is still the old point");
+recT = noteSample(rec, recT, 5.2, 70, 0, 0);
+assert.ok(Math.abs(sampleGhost(rec, 5).x - 50) < 0.05, "the post-hitch point plays at 5.0s, not early");
 
 const tape = [];
 let t = 0;

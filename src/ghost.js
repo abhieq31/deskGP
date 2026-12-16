@@ -11,12 +11,24 @@ export function lapClock(raceT, lapStart, lapsDone, lineAt) {
   return raceT - lineAt;
 }
 
-// Record at most one sample per call. A hitch must not fill the tape with copies of one point,
-// or the ghost freezes on the next lap.
+// Sample i is the car at i/10 seconds. A call inside the current tenth does nothing.
+// A hitch holds the last point across the missed tenths. Packing the new point into
+// the next slot would play every later sample early, and the ghost would finish
+// ahead of the lap it recorded.
 export function noteSample(rec, recT, lt, x, z, h) {
-  if (!(lt >= recT)) return recT;
-  rec.push(+x.toFixed(1), +z.toFixed(1), +h.toFixed(2));
-  return +(lt + 0.1).toFixed(4);
+  if (!(lt >= recT) || !Number.isFinite(lt)) return recT;
+  const x1 = +x.toFixed(1), z1 = +z.toFixed(1), h1 = +h.toFixed(2);
+  const at = Math.floor(lt * 10 + 1e-6);
+  let i = rec.length / 3;
+  const known = i > 0;
+  const px = known ? rec[rec.length - 3] : x1;
+  const pz = known ? rec[rec.length - 2] : z1;
+  const ph = known ? rec[rec.length - 1] : h1;
+  // A stall longer than a minute is not a frame hitch. One sample keeps the tape bounded.
+  const end = Math.min(at, i + 600);
+  while (i < end) { rec.push(px, pz, ph); i++; }
+  rec.push(x1, z1, h1);
+  return +((end + 1) / 10).toFixed(4);
 }
 
 // Where the ghost car is at `lapTime` seconds into the recorded lap.

@@ -59,9 +59,9 @@ export function createAudio() {
     if (!A.ready) return;
     const t = ctx.currentTime;
     if (me) {
-      setVoice(eng, me.speed, me.thr, 0.09, me.rpm);
+      setVoice(eng, me.speed, me.thr, 0.13, me.rpm);
       skid.g.gain.setTargetAtTime(Math.min(0.16, Math.max(0, me.slip - 0.25) * 0.2), t, 0.04);
-      wind.g.gain.setTargetAtTime(Math.min(0.3, me.speed / 95 * 0.26), t, 0.1); wind.f.frequency.setTargetAtTime(300 + me.speed * 14, t, 0.1);
+      wind.g.gain.setTargetAtTime(Math.min(0.38, Math.max(0, me.speed - 12) / 70 * 0.34), t, 0.08); wind.f.frequency.setTargetAtTime(280 + me.speed * 16, t, 0.08);
     } else { eng.g.gain.setTargetAtTime(0, t, 0.1); skid.g.gain.setTargetAtTime(0, t, 0.1); wind.g.gain.setTargetAtTime(0, t, 0.1); }
     for (let i = 0; i < others.length; i++) {
       const o = near && near[i];

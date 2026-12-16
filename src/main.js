@@ -8,6 +8,7 @@ import { logoMark, crest, faviconHref, drawCircuitArt, carIcon } from "./brand.j
 import { createAudio } from "./audio.js";
 import { createNet, newRoomCode, parseRoomCode, formatRoomCode, newId } from "./net.js";
 import { encodeChallenge, decodeChallenge } from "./challenge.js";
+import { lapClock, noteSample, sampleGhost } from "./ghost.js";
 import { locateGlobal } from "./track.js";
 
 const $ = (s) => document.querySelector(s);
@@ -27,7 +28,7 @@ const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem("deskgp:" + k)); return v ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem("deskgp:" + k, JSON.stringify(v)); } catch {} },
 };
-const prefs = Object.assign({ name: "", num: 0, color: COLORS[0], team: "mclaren", sound: true, ghost: false, cam: 0, xp: 0, races: 0, wins: 0, line: 1, gfx: "auto", aeroAuto: true, bias: 0.56, ers: 1, hud: "auto", voice: true }, store.get("prefs3", {}));
+const prefs = Object.assign({ name: "", num: 0, color: COLORS[0], team: "mclaren", sound: true, ghost: true, cam: 0, xp: 0, races: 0, wins: 0, line: 1, gfx: "auto", aeroAuto: true, bias: 0.56, ers: 1, hud: "auto", voice: true }, store.get("prefs3", {}));
 if (!prefs.hudV2) { prefs.hud = "auto"; prefs.hudV2 = true; } // the cockpit cluster now appears when it matters (see updateHud)
 const savePrefs = () => store.set("prefs3", prefs);
 if (!prefs.v7) { prefs.v7 = true; const cfg = store.get("cfg5", {}); cfg.cls = "tesla"; if (cfg.bots == null) cfg.bots = 5; store.set("cfg5", cfg); savePrefs(); }
@@ -38,11 +39,12 @@ const me = { id: newId(), name: prefs.name || "", team: prefs.team, color: teamO
 const built = [];
 const track = (i) => built[i] || (built[i] = buildTrack(TRACKS[i]));
 const world = createWorld($("#gl"));
+world.reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (prefs.gfx !== "auto") world.setQuality(prefs.gfx); else world.setQuality("auto");
 const audio = createAudio(); audio.muted = !prefs.sound;
 window.__deskgp = { world, track, get S() { return S; }, set auto(v) { S.auto = !!v; }, podium: (r) => showPodium(r), teamOf }; // auto: test hook, the AI drives your car
 
-const S = { screen: "menu", room: null, race: null, boss: false, paused: false, clockOff: 0, clockRtt: 1e9, clockSynced: false, joinedAt: 0 };
+const S = { screen: "menu", room: null, race: null, paused: false, clockOff: 0, clockRtt: 1e9, clockSynced: false, joinedAt: 0 };
 const netNow = () => performance.now() + S.clockOff;
 // a challenge link (#c=...) opened: someone's best lap to race against
 S.challenge = location.hash.startsWith("#c=") ? decodeChallenge(location.hash.slice(3)) : null;
@@ -57,7 +59,7 @@ async function copyChallenge(btn, trackIdx, clsId) {
 }
 
 // ---------- input ----------
-const keys = new Set(), touch = { l: 0, r: 0, gas: 0, brake: 0, boost: 0 };
+const keys = new Set(), touch = { steer: 0, steerOn: false, gas: 0, brake: 0, boost: 0 };
 // the on-screen steering wheel: drag it (mouse or finger) to steer
 const wheelIn = { on: false, v: 0 };
 { const el = $("#wheel"), angle = (e) => { const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; return Math.atan2(e.clientX - cx, cy - e.clientY); };
@@ -67,8 +69,9 @@ const wheelIn = { on: false, v: 0 };
   const up = () => { wheelIn.on = false; wheelIn.v = 0; }; el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); }
 function readInput() {
   const k = (...c) => c.some((x) => keys.has(x));
-  let steer = (k("ArrowRight", "KeyD") ? 1 : 0) - (k("ArrowLeft", "KeyA") ? 1 : 0) + touch.r - touch.l;
+  let steer = (k("ArrowRight", "KeyD") ? 1 : 0) - (k("ArrowLeft", "KeyA") ? 1 : 0);
   let thr = k("ArrowUp", "KeyW") || touch.gas ? 1 : 0, brk = k("ArrowDown", "KeyS") || touch.brake ? 1 : 0, boost = k("Space", "ShiftLeft", "ShiftRight") || !!touch.boost, analog = false;
+  if (touch.steerOn) { steer = touch.steer; analog = true; }
   const gp = navigator.getGamepads?.()[0];
   if (gp) {
     if (Math.abs(gp.axes[0]) > 0.08) { steer += Math.sign(gp.axes[0]) * ((Math.abs(gp.axes[0]) - 0.08) / 0.92) ** 1.6; analog = true; }
@@ -86,6 +89,12 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyM") setSound(!prefs.sound);
   else if (e.code === "KeyH" || e.code === "KeyB") toggleHelp(); // B (or H): the key card
   else if (S.screen === "lobby" && (e.code === "ArrowLeft" || e.code === "ArrowRight")) $(e.code === "ArrowLeft" ? "#trk-prev" : "#trk-next").click(); // browse circuits
+  else if (e.code === "Enter") {
+    if (S.screen === "menu") ($("#menu").classList.contains("invited") ? $("#join") : $("#solo")).click();
+    else if (S.screen === "lobby" && isHost()) $("#start").click();
+    else if (S.screen === "results") $("#res-next").click();
+    else if (S.screen === "race") restartSolo();
+  }
   else if (S.screen !== "race") return;
   else if (e.code === "KeyC") { prefs.cam = (prefs.cam + 1) % 4; savePrefs(); toast(CAMS[prefs.cam]); }
   else if (e.code === "KeyF") { S.ckUntil = performance.now() + 4000; const c = S.race?.mine?.c; if (c) { if (prefs.aeroAuto) { prefs.aeroAuto = false; savePrefs(); } c.aeroAuto = false; c.aeroReq = !c.aeroOpen; audio.fx("flap"); toast(c.aeroReq ? "Flap open: Straight Mode" : "Flap closed: Corner Mode"); } }
@@ -101,10 +110,22 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
-for (const [id, key] of [["t-left", "l"], ["t-right", "r"], ["t-gas", "gas"], ["t-brake", "brake"], ["t-boost", "boost"]]) {
-  const b = $("#" + id), on = (e) => { e.preventDefault(); touch[key] = 1; audio.init(); }, off = (e) => { e.preventDefault(); touch[key] = 0; };
-  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("pointerleave", off);
+function holdButton(id, key) {
+  const b = $("#" + id);
+  const on = (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); touch[key] = 1; audio.init(); };
+  const off = (e) => { e.preventDefault(); touch[key] = 0; };
+  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off);
 }
+holdButton("t-gas", "gas"); holdButton("t-brake", "brake"); holdButton("t-boost", "boost");
+{ const pad = $("#t-steer");
+  const at = (e) => { const r = pad.getBoundingClientRect(), n = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2; touch.steer = Math.sign(n) * Math.min(1, Math.abs(n) ** 0.75); pad.setAttribute("aria-valuenow", String(Math.round(touch.steer * 100))); };
+  pad.addEventListener("pointerdown", (e) => { e.preventDefault(); pad.setPointerCapture(e.pointerId); touch.steerOn = true; at(e); audio.init(); });
+  pad.addEventListener("pointermove", (e) => { if (touch.steerOn) at(e); });
+  const up = () => { touch.steerOn = false; touch.steer = 0; pad.setAttribute("aria-valuenow", "0"); };
+  pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up);
+}
+$("#t-again").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.init(); restartSolo(); });
+$("#t-pause").addEventListener("pointerdown", (e) => { e.preventDefault(); audio.init(); setPaused(!S.paused); });
 $("#touch").hidden = !matchMedia("(pointer:coarse)").matches;
 addEventListener("pointerdown", () => audio.init(), { once: true });
 
@@ -161,11 +182,12 @@ function show(name) {
 }
 function setPaused(p) {
   S.paused = p; $("#pause").hidden = !p;
+  $("#p-restart").hidden = !S.room?.solo;
   $("#p-title").textContent = isHost() ? (S.room?.solo ? "Paused" : "Paused for everyone") : "Menu (the race goes on)";
   hostHold();
 }
 // ---------- pausing: when the host is away (tab hidden) or in the pause menu, the whole session stops ----------
-// a quick alt-tab must not stop everyone: the tab has to stay hidden for 4 s (the race keeps simulating meanwhile, see the ticker)
+// a quick alt-tab must not stop everyone: the tab has to stay hidden for 8 s (the race keeps simulating meanwhile, see the ticker)
 let hiddenAt = 0;
 function hostAway() { if (S.paused) return true; if (!document.hidden) { hiddenAt = 0; return false; } hiddenAt ||= performance.now(); return performance.now() - hiddenAt > 8000; }
 const holdMsg = (race) => ({ t: "hold", on: race.held, at: race.held ? race.heldAt : race.resumedAt || 0, n: race.go.n, q: race.holdQ || 0 });
@@ -217,6 +239,7 @@ $("#p-resume").onclick = () => setPaused(false);
 $("#p-sound").onclick = () => setSound(!prefs.sound);
 $("#p-gfx").onclick = () => { const order = ["auto", 2, 1, 0]; prefs.gfx = order[(order.indexOf(prefs.gfx) + 1) % 4]; savePrefs(); world.setQuality(prefs.gfx); $("#p-gfx").textContent = `Graphics: ${gfxLabel()}`; };
 $("#p-ghost").onclick = () => { prefs.ghost = !prefs.ghost; savePrefs(); $("#p-ghost").textContent = `Ghost of your best lap: ${prefs.ghost ? "on" : "off"}`; };
+$("#p-restart").onclick = () => restartSolo();
 $("#p-leave").onclick = () => leaveRoom();
 $("#p-sound").textContent = `Sound: ${prefs.sound ? "on" : "off"}`; $("#p-ghost").textContent = `Ghost of your best lap: ${prefs.ghost ? "on" : "off"}`; $("#p-gfx").textContent = `Graphics: ${gfxLabel()}`;
 world.onQuality = () => console.info("DeskGP: graphics lowered to keep the frame rate up");
@@ -443,6 +466,22 @@ function buildGrid(order) {
   else grid = grid.map((g) => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   return grid;
 }
+function restartSolo() {
+  const R = S.room;
+  if (!R?.solo || !isHost() || S.race?.demo) return false;
+  if (S.screen !== "race" && S.screen !== "results") return false;
+  if (S.screen === "results" && $("#res-next").textContent === "Start the race") return false;
+  const mode = S.race?.quali ? "quali" : "race";
+  const order = (S.race?.cars || []).map((e) => e.id);
+  closeLineup(); clearTimeout(qTimer);
+  endRace();
+  S.paused = false; $("#pause").hidden = true;
+  const now = Math.round(netNow());
+  R.go = { t: "go", mode, at: now + 160, hold: 0, quick: true, cfg: { ...R.cfg }, grid: buildGrid(order.length ? order : R.qgrid), n: ++R.raceN, now };
+  R.phase = "race";
+  startRace(R.go);
+  return true;
+}
 function startSession(mode, order) {
   const R = S.room; if (!isHost()) return;
   R.go = { t: "go", mode, at: Math.round(netNow() + (mode === "race" ? 6500 : 1500)), hold: Math.round(400 + Math.random() * 2200), cfg: { ...R.cfg }, grid: buildGrid(order), n: mode === "race" ? ++R.raceN : R.raceN + 0.5, now: Math.round(netNow()) };
@@ -528,11 +567,11 @@ function startRace(go, demo) {
   if (world.T !== T || world.cls !== cls.id) { world.setTrack(T, T.v); world.cls = cls.id; } else world.resetRace();
   audio.mode = cls.id === "f1" ? "v6" : cls.id === "classic" ? "v8" : "ev";
   $("#hud").classList.toggle("classic", !!cls.noErs); // no battery, no active aero: hide those instruments
-  const race = S.race = { go, demo: !!demo, T, cls, quali, laps: quali ? QUALI_LAPS : go.cfg.laps, dmg: go.cfg.rules === "gp" ? 2 : 1, gp: go.cfg.rules === "gp" && !demo, t0: go.at + 5000 + go.hold, cars: [], byId: new Map(), mine: null, state: "pre", order: [], firstFin: null, lightsN: -1, sendT: 0, hudT: 0, monT: 0, bestLap: null, bestBy: null, spect: false, yellowT: [-99, -99, -99], drsOn: !cls.noErs && (!(go.cfg.rules === "gp") || quali), rcQ: [], outHits: [], held: false, heldAt: 0 };
-  if (quali) race.t0 = go.at + 3500;
+  const race = S.race = { go, demo: !!demo, T, cls, quali, laps: quali ? QUALI_LAPS : go.cfg.laps, dmg: go.cfg.rules === "gp" ? 2 : 1, gp: go.cfg.rules === "gp" && !demo, t0: go.quick ? go.at + 700 : go.at + 5000 + go.hold, cars: [], byId: new Map(), mine: null, state: "pre", order: [], firstFin: null, lightsN: -1, sendT: 0, hudT: 0, monT: 0, bestLap: null, bestBy: null, spect: false, yellowT: [-99, -99, -99], drsOn: !cls.noErs && (!(go.cfg.rules === "gp") || quali), rcQ: [], outHits: [], held: false, heldAt: 0 };
+  if (quali) race.t0 = go.quick ? go.at + 400 : go.at + 3500;
   go.grid.forEach((g, i) => {
     const c = makeCar(g.id, cls), pose = quali ? gridPose(T, i * 3) : gridPose(T, i); placeCar(c, pose); c.total = pose.i - T.n; c.dents = [];
-    const e = { ...g, code: codeOf(g.name), c, slot: i, br: null, snaps: [], lapStart: 0, lapTimes: [], valid: [], best: null, lapsDone: 0, fin: false, finT: null, pos: i + 1, px: c.x, pz: c.z, ph: c.h, lastSeen: performance.now(), delay: 85, gapAvg: 34, jitAvg: 8, lastRecv: 0, secT: 0, sec: 0, rec: [], prof: [], recT: 0, pen: 0, tlN: 0, inv: false, wasTl: false, rel: {}, drsArm: [], prevIdx: c.idx, ret: false, bt: new Map(), bk: null, grid: i + 1, ovt: 0, top: 0 };
+    const e = { ...g, code: codeOf(g.name), c, slot: i, br: null, snaps: [], lapStart: 0, lineAt: null, lapTimes: [], valid: [], best: null, lapsDone: 0, fin: false, finT: null, pos: i + 1, px: c.x, pz: c.z, ph: c.h, lastSeen: performance.now(), delay: 85, gapAvg: 34, jitAvg: 8, lastRecv: 0, secT: 0, sec: 0, rec: [], prof: [], recT: 0, pen: 0, tlN: 0, inv: false, wasTl: false, rel: {}, drsArm: [], prevIdx: c.idx, ret: false, bt: new Map(), bk: null, grid: i + 1, ovt: 0, top: 0 };
     race.cars.push(e); race.byId.set(g.id, e);
     world.addCar(g.id, teamOf(g.team).body, cls.id, { number: g.num, team: teamOf(g.team) });
     if (g.id === me.id) race.mine = e;
@@ -550,15 +589,21 @@ function startRace(go, demo) {
     for (const k in hudCache) delete hudCache[k];
     drawMapBase(T);
     $("#sess").textContent = quali ? "QUALIFYING" : "RACE";
-    $("#startlights").classList.toggle("on", !quali);
+    $("#startlights").classList.toggle("on", !quali && !go.quick);
     big(T.def.name.toUpperCase(), quali ? "ONE-SHOT QUALIFYING" : `${race.laps} LAP${race.laps === 1 ? "" : "S"} · ${cls.name.toUpperCase()}`);
     if (race.spect) $("#spect").textContent = "Spectating. You are in the next session. ← → to switch car.";
-    if (!quali && netNow() < go.at - 800) startIntro(race);
+    if (!quali && !go.quick && netNow() < go.at - 800) startIntro(race);
+    const again = $("#t-again"); if (again) again.hidden = !S.room?.solo;
     if (race.mine && !prefs.seenControls) toggleHelp(true);
     if (!isHost()) sendPing();
   }
 }
 
+function armGhost(race, pb, color = "#ffe566") {
+  if (!pb?.rec || pb.rec.length < 12) return;
+  race.ghost = pb;
+  if (!world.cars.has("ghost")) world.addCar("ghost", color, race.cls.id, { ghost: true });
+}
 function loadGhost(race) {
   const pb = store.get(`pb3:${race.T.id}:${race.cls.id}`, null); race.pb = pb;
   const ch = S.challenge;
@@ -566,10 +611,10 @@ function loadGhost(race) {
     // the challenger's lap: their ghost on track, and their time at every point of the lap for the live gap
     const prof = []; let idx = 0;
     for (let k = 0; k < ch.rec.length; k += 3) { idx = locateGlobal(race.T, ch.rec[k], ch.rec[k + 1]); const b = Math.floor(idx / 8); if (b >= prof.length) { while (prof.length < b) prof.push(prof[prof.length - 1] ?? 0); prof.push(+(k / 30).toFixed(2)); } }
-    race.chal = ch; race.pb = { t: ch.t, rec: ch.rec, prof }; race.ghost = race.pb; world.addCar("ghost", "#ffd60a", race.cls.id, { ghost: true });
+    race.chal = ch; race.pb = { t: ch.t, rec: ch.rec, prof }; armGhost(race, race.pb, "#ffd60a");
     toast(`${ch.name}'s ghost: ${fmt(ch.t)}`, "p"); return;
   }
-  if (pb?.rec?.length > 10 && prefs.ghost) { world.addCar("ghost", "#ffffff", race.cls.id, { ghost: true }); race.ghost = pb; }
+  if (pb?.rec?.length > 10 && prefs.ghost) armGhost(race, pb);
 }
 
 function pushSnap(e, ts, a) {
@@ -654,7 +699,11 @@ function onLap(e, lt, rt, fin, remote, inv) {
       else if (!old || lt < old.t) { toast(old ? `PERSONAL BEST ${fmt(lt)} \u00b7 \u2212${(old.t - lt).toFixed(3)}` : `PERSONAL BEST ${fmt(lt)}`, "p"); audio.fx("best"); }
       else { toast(`Lap ${fmt(lt)} \u00b7 +${(lt - old.t).toFixed(3)} to your best`, lt - old.t < 0.5 ? "g" : ""); audio.fx("lap"); }
     }
-    if (ok && e.rec.length > 20 && (!old || lt < old.t)) { store.set(key, { t: lt, rec: e.rec, prof: e.prof }); race.pb = { t: lt, rec: e.rec, prof: e.prof }; if (old) race.newPB = true; }
+    if (ok && e.rec.length > 20 && (!old || lt < old.t)) {
+      const saved = { t: lt, rec: e.rec.slice(), prof: e.prof.slice() };
+      store.set(key, saved); race.pb = saved; if (old) race.newPB = true;
+      if (prefs.ghost && !race.chal) armGhost(race, saved); // the next lap chases the lap you just set
+    }
     e.rec = []; e.prof = []; e.recT = 0;
     if (!race.quali && !fin && e.lapsDone === race.laps - 1) setTimeout(() => big("FINAL LAP"), 300);
     if (!race.quali) setTimeout(() => lapRadio(race, e, fin), 1200);
@@ -831,10 +880,14 @@ function myEvents(race, e, raceT) {
     e.sec = sec;
     if (!race.quali && raceT > 8) race.ivT = 4.5;
   }
-  if (c.total >= 0) { // record this lap for the ghost and the live delta
-    const lt = raceT - e.lapStart;
-    if (lt >= e.recT) { e.recT += 0.1; e.rec.push(+c.x.toFixed(1), +c.z.toFixed(1), +c.h.toFixed(2)); }
-    const bucket = Math.floor(wrap(c.total, T.n) / 8); if (e.prof.length <= bucket) { while (e.prof.length < bucket) e.prof.push(e.prof[e.prof.length - 1] ?? 0); e.prof.push(+lt.toFixed(2)); }
+  if (c.total >= 0) { // record this lap for the ghost and the live delta, timed from the start line
+    if (e.lapsDone === 0 && e.lineAt == null) e.lineAt = raceT;
+    const lt = lapClock(raceT, e.lapStart, e.lapsDone, e.lineAt);
+    if (lt >= 0) {
+      e.recT = noteSample(e.rec, e.recT, lt, c.x, c.z, c.h);
+      const bucket = Math.floor(wrap(c.total, T.n) / 8);
+      if (e.prof.length <= bucket) { while (e.prof.length < bucket) e.prof.push(e.prof[e.prof.length - 1] ?? lt); e.prof.push(+lt.toFixed(2)); }
+    }
   }
 }
 function reaction(t) {
@@ -905,7 +958,7 @@ function updateHud(race, dt, now) {
     if (n !== race.lightsN) {
       race.lightsN = n; const L = $("#startlights");
       if (n >= 1 && n <= 5) audio.fx("light");
-      if (n === 6) { audio.fx("go"); big("LIGHTS OUT", "AND AWAY WE GO"); world.setLights(0, false); [...L.children].forEach((i) => (i.className = "")); setTimeout(() => L.classList.remove("on"), 700); }
+      if (n === 6) { audio.fx("go"); big(race.go.quick ? "GO" : "LIGHTS OUT", race.go.quick ? "" : "AND AWAY WE GO"); world.setLights(0, false); [...L.children].forEach((i) => (i.className = "")); setTimeout(() => L.classList.remove("on"), 700); }
       else { world.setLights(n, false); [...L.children].forEach((el, i) => (el.className = i < n ? "r" : "")); }
     }
   } else if (raceT < 0) setText("#spect", `Session starts in ${Math.ceil(-raceT)}`), ($("#spect").hidden = false); else if (!race.spect && hudCache.qs !== 1) { hudCache.qs = 1; $("#spect").hidden = true; }
@@ -914,7 +967,8 @@ function updateHud(race, dt, now) {
   setText("#speed", String(kmh));
   setText("#alt", alt > 1 ? alt + " m" : "");
   const g = gearOf(cls, c.speed); setText("#gear", GEARS[cls.id] ? String(g) : c.boosting ? "B" : "D");
-  if (view === race.mine && g > (race.lastGear || 0) && race.lastGear) audio.fx("shift"); race.lastGear = g;
+  if (view === race.mine && race.lastGear && g !== race.lastGear) audio.fx("shift"); race.lastGear = g;
+  if (view === race.mine && c.boosting && !race.wasBoost) audio.fx("boost"); race.wasBoost = !!c.boosting;
   const rp = Math.round((GEARS[cls.id] ? rpmOf(cls, c.speed) : c.thr) * 15); if (hudCache.rpm !== rp) { hudCache.rpm = rp; [...$("#rpm").children].forEach((el, i) => el.classList.toggle("on", i < rp)); }
   setClass("#b-drs", "on", !!c.aeroOpen); setClass("#b-ovt", "on", !!view.drsReady || !!c.overtake);
   // cockpit cluster: always (full), never (minimal), or for a few seconds when it matters (auto): a setting changed, a lock-up
@@ -937,10 +991,12 @@ function updateHud(race, dt, now) {
   setText("#pos", `P${view.pos}`);
   if (raceT < 0) setText("#laptime", fmt(0)); else if (!view.fin) setText("#laptime", fmt(raceT - view.lapStart).slice(0, -2)); else setText("#laptime", race.quali ? fmt(view.best) : fmt(view.finT));
   let d = "";
-  if (view === race.mine && race.pb?.prof && raceT > 0 && !view.fin && c.total >= 0 && !view.inv) {
+  const clock = view === race.mine ? lapClock(raceT, view.lapStart, view.lapsDone, view.lineAt) : -1;
+  if (view === race.mine && race.pb?.prof && clock >= 0 && !view.fin && c.total >= 0 && !view.inv) {
     const ref = race.pb.prof[Math.floor(wrap(c.total, T.n) / 8)];
-    if (ref != null && ref > 0) { const dv = raceT - view.lapStart - ref; d = (dv >= 0 ? "+" : "−") + Math.abs(dv).toFixed(2); setClass("#delta", "neg", dv < 0); setClass("#delta", "posv", dv >= 0); }
+    if (ref != null && ref > 0) { const dv = clock - ref; d = (race.chal ? "GHOST " : "BEST ") + (dv >= 0 ? "+" : "−") + Math.abs(dv).toFixed(2); setClass("#delta", "neg", dv < 0); setClass("#delta", "posv", dv >= 0); }
   }
+  if (!d) { setClass("#delta", "neg", false); setClass("#delta", "posv", false); }
   setText("#delta", d);
   // the only flag shown: the chequered flag
   let flag = !race.quali && race.firstFin != null ? "chq" : "", ftxt = flag ? "CHEQUERED FLAG" : "";
@@ -1110,6 +1166,7 @@ $("#res-next").onclick = () => {
   const R = S.room;
   if ($("#res-next").textContent === "Start the race" && isHost() && R?.qgrid) { endRace(); startSession("race", R.qgrid); return; }
   // the host's (or solo player's) obvious next step is another race, same settings, straight to the grid
+  if (R?.solo && $("#res-next").textContent !== "Start the race") { restartSolo(); return; }
   if (isHost() && R) { endRace(); startSession(R.cfg.quali ? "quali" : "race"); return; }
   if (!isHost() && R?.phase === "race" && R.go) { endRace(); startRace(R.go); return; }
   endRace(); show("lobby"); renderLobby(); startDemo(true);
@@ -1178,11 +1235,10 @@ function tick(t, draw) {
     } else world.syncCar(e.id, c, dt);
   }
   if (race.ghost && race.mine && (prefs.ghost || race.chal)) {
-    const m = race.mine, lt = raceT - m.lapStart, rec = race.ghost.rec, k = lt * 10, i = Math.floor(k), n = rec.length / 3, gv = world.cars.get("ghost");
-    if (gv) {
-      if (raceT > 0 && i < n - 1 && !m.fin && m.c.total >= 0) { const u = k - i, a = i * 3, b = a + 3; world.syncCar("ghost", { x: rec[a] + (rec[b] - rec[a]) * u, z: rec[a + 1] + (rec[b + 1] - rec[a + 1]) * u, h: rec[a + 2] + angd(rec[b + 2], rec[a + 2]) * u, vx: 0, vz: 0, speed: 40 }, dt); }
-      else gv.g.visible = false;
-    }
+    const m = race.mine, clock = lapClock(raceT, m.lapStart, m.lapsDone, m.lineAt);
+    const s = clock >= 0 && !m.fin ? sampleGhost(race.ghost.rec, clock) : null;
+    if (s?.visible) world.syncCar("ghost", { x: s.x, z: s.z, h: s.h, vx: Math.cos(s.h) * s.speed, vz: Math.sin(s.h) * s.speed, speed: s.speed, steer: 0 }, dt);
+    else { const gv = world.cars.get("ghost"); if (gv) gv.g.visible = false; }
   }
   if (focus && raceT >= 0 && owns(focus)) { const c = focus.c, x = c.x, z = c.z, h = c.h; c.x = focus.px + (x - focus.px) * al; c.z = focus.pz + (z - focus.pz) * al; c.h = focus.ph + angd(h, focus.ph) * al; world.updateCamera(c, prefs.cam, dt); c.x = x; c.z = z; c.h = h; }
   else world.updateCamera(focus ? focus.c : null, prefs.cam, dt);

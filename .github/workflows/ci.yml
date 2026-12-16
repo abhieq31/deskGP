@@ -7,7 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +20,8 @@ jobs:
           for f in src/*.js build.mjs; do
             node --check "$f"
           done
+      - name: Unit tests and a full bot race
+        run: npm test
       - name: Verify single-file build is up to date
         run: |
           npm run build

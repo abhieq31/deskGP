@@ -4,7 +4,6 @@ import { wrap } from "./track.js";
 import { GRID_DRIVERS, teamOf } from "./teams.js";
 // The real 2026 grid: [name, code, colour, number, team]
 export const DRIVERS = GRID_DRIVERS.map(([n, c, num, t]) => [n, c, teamOf(t).body, num, t]);
-export const BOT_NAMES = DRIVERS.map((d) => d[0]);
 export const DIFFS = [
   { id: "rookie", name: "Rookie", skill: 0.84 }, { id: "pro", name: "Pro", skill: 0.9 },
   { id: "expert", name: "Expert", skill: 0.955 }, { id: "legend", name: "Legend", skill: 1.0 },
@@ -78,10 +77,10 @@ export function drive(c, br, T, cars, dt, raceT, ctx = {}) {
   // feed the power in as the wheel unwinds: full throttle at full lock only washes the car wide
   const lock = Math.abs(br.st); if (lock > 0.55) out.thr *= Math.max(0.25, 1.45 - lock);
 
-  // ERS on straights
+  // ERS on straights. A Roadster boost is a jump, not a push: the AI leaves that to the driver.
   let straight = true;
   for (let j = 0; j < 60; j += 6) if (Math.abs(T.lk[wrap(c.idx + j, n)]) > 0.006) { straight = false; break; }
-  out.boost = straight && c.energy > 0.35 && out.thr > 0.9 && skill > 0.88;
+  out.boost = c.cls.flight !== "jump" && straight && c.energy > 0.35 && out.thr > 0.9 && skill > 0.88;
 
   // stuck against a wall: reverse out, then ask for a recovery
   if (v < 2.5 && raceT > br.react + 1) br.stuck += dt; else br.stuck = Math.max(0, br.stuck - dt * 2);

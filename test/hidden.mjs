@@ -1,4 +1,4 @@
-// Host steps away: with the tab hidden the race keeps running (background ticker) for 4 s, then pauses; it resumes on return.
+// Host steps away: with the tab hidden the race keeps running (background ticker) for 8 s, then pauses; it resumes on return.
 // node test/hidden.mjs
 import path from "node:path";
 const _pw = await import(process.env.PW || "playwright"), { chromium } = _pw.chromium ? _pw : _pw.default;

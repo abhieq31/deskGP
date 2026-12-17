@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "DeskGP - tiny open-wheel racing across an office desk. Multiplayer by room code, bots for solo.",
+  "description": "DeskGP - Grand Prix racing in one HTML file. Real circuits, a best-lap ghost, room-code multiplayer.",
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --watch",
-    "test": "node test/sim.mjs"
+    "test": "node test/ghost.mjs && node test/challenge.mjs && node test/handling.mjs && node test/net.mjs && node test/sim.mjs"
   },
   "devDependencies": {
     "@noble/curves": "^2.4.0",

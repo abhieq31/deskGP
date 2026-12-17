@@ -15,7 +15,6 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
-<div id="speedfx"></div>
 
 <div id="hud" hidden>
   <div id="tower"><div id="towerhead"><b id="lapn">LAP 1/5</b></div><div id="towerrows"></div></div>
@@ -29,7 +28,7 @@
   <div id="flags" hidden><i id="flagicon"></i><span id="flagtext"></span></div>
   <div id="startlights"><i></i><i></i><i></i><i></i><i></i></div>
   <div id="big"></div>
-  <div id="toasts"></div>
+  <div id="toasts" aria-live="polite"></div>
   <div id="wrong" hidden>WRONG WAY</div>
   <div id="feed"></div>
   <div id="dash">
@@ -51,17 +50,20 @@
   <div id="hold" hidden>Paused</div>
   <div id="help" hidden>
     <b>CONTROLS</b>
-    <div class="hk"><kbd>W</kbd><kbd>&uarr;</kbd><span>Throttle. Feed it in as you unwind the wheel.</span></div>
-    <div class="hk"><kbd>S</kbd><kbd>&darr;</kbd><span>Brake. Brake in a straight line, then turn in.</span></div>
-    <div class="hk"><kbd>A</kbd><kbd>D</kbd><span>Steer. Holding a key is the limit of grip; taps are small corrections.</span></div>
-    <div class="hk"><kbd>Space</kbd><span>ERS. On the Roadster, above 30 km/h, it is one jump. The car comes back down on its own.</span></div>
-    <div class="hk"><kbd>F</kbd><span>Active aero flap</span><kbd>T</kbd><span>Auto aero</span><kbd>R</kbd><span>Back on track</span><kbd>C</kbd><span>Camera</span><kbd>Esc</kbd><span>Pause</span></div>
+    <div class="hk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Drive. Arrows work too. Brake in a straight line, then turn.</span></div>
+    <div class="hk"><kbd>Space</kbd><span>Boost. On the Roadster, above 30 km/h, it is one jump.</span></div>
+    <div class="hk"><kbd>Enter</kbd><span>Restart a solo race</span><kbd>R</kbd><span>Back on track</span><kbd>C</kbd><span>Camera</span><kbd>Esc</kbd><span>Pause</span></div>
+    <div class="hk"><kbd>F</kbd><span>Aero flap</span><kbd>T</kbd><span>Auto aero</span><span>Phone: steer on the left, pedals on the right. AGAIN restarts.</span></div>
   </div>
   <div id="interval" hidden></div>
   <div id="keys">B keys &middot; Esc pause</div>
   <div id="touch" hidden>
-    <button id="t-left" aria-label="Steer left">&#9664;</button><button id="t-right" aria-label="Steer right">&#9654;</button>
-    <button id="t-boost" aria-label="ERS boost">&#9889;</button><button id="t-brake" aria-label="Brake">BRAKE</button><button id="t-gas" aria-label="Accelerate">GO</button>
+    <div id="t-steer" role="slider" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
+    <button id="t-pause" type="button" aria-label="Pause">II</button>
+    <button id="t-again" type="button" aria-label="Restart race" hidden>AGAIN</button>
+    <button id="t-boost" type="button" aria-label="Boost or jump">BOOST</button>
+    <button id="t-brake" type="button" aria-label="Brake">BRAKE</button>
+    <button id="t-gas" type="button" aria-label="Accelerate">GAS</button>
   </div>
 </div>
 
@@ -148,6 +150,7 @@
     <h2 id="p-title">Paused</h2>
     <div class="btns col">
       <button id="p-resume" class="primary">Resume</button>
+      <button id="p-restart" hidden>Restart</button>
       <button id="p-sound">Sound: on</button>
       <button id="p-gfx">Graphics: auto</button>
       <button id="p-ghost">Ghost of your best lap: off</button>

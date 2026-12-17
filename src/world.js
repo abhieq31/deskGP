@@ -40,10 +40,14 @@ const FinalShader = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uSpeed, uBoost, uVig; varying vec2 vUv;
     void main(){
       vec2 c = vec2(0.5, 0.56), d = vUv - c; float r = length(d);
-      float k = uSpeed * smoothstep(0.12, 0.62, r) * 0.032;
-      vec3 col = vec3(0.0);
-      for (int i = 0; i < 8; i++) { float t = float(i) / 7.0; col += texture2D(tDiffuse, vUv - d * k * t).rgb; }
-      col /= 8.0;
+      vec3 col;
+      if (uSpeed < 0.04 && uBoost < 0.04) col = texture2D(tDiffuse, vUv).rgb;
+      else {
+        float k = uSpeed * smoothstep(0.10, 0.55, r) * 0.058;
+        col = vec3(0.0);
+        for (int i = 0; i < 6; i++) { float t = float(i) / 5.0; col += texture2D(tDiffuse, vUv - d * k * t).rgb; }
+        col /= 6.0;
+      }
       float ca = uBoost * 0.0045 * r;
       col.r = mix(col.r, texture2D(tDiffuse, vUv + d * ca).r, uBoost);
       col.b = mix(col.b, texture2D(tDiffuse, vUv - d * ca).b, uBoost);
@@ -607,7 +611,7 @@ export function createWorld(canvas) {
   function buildCar(color, clsId, opts = {}) {
     const g = new THREE.Group(), tilt = new THREE.Group(); g.add(tilt);
     const ghost = !!opts.ghost, classic = clsId === "classic", f1 = clsId === "f1" || classic, team = opts.team || { name: opts.sponsor || "DESKGP", accent: opts.accent || "#111318", ink: ink(color), second: [] };
-    const paint = ghost ? std({ color, transparent: true, opacity: 0.25, depthWrite: false, roughness: 0.4 }) : new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3 });
+    const paint = ghost ? std({ color, transparent: true, opacity: 0.55, depthWrite: false, roughness: 0.35, emissive: color, emissiveIntensity: 0.28 }) : new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3 });
     const accentMat = ghost ? paint : new THREE.MeshPhysicalMaterial({ color: team.accent, roughness: 0.3, metalness: 0.4, clearcoat: 0.8, envMapIntensity: 1.1 });
     const dark = ghost ? paint : carbon;
     const statics = [];
@@ -1012,7 +1016,7 @@ export function createWorld(canvas) {
   // so uneven frame times never show up as the car juddering on screen.
   const cam = { h: 0, d: 7, fov: 62, shake: 0, orbit: 0, init: false, look: 0, rumble: 0 };
   const angd = (a, b) => { let d = a - b; if (!Number.isFinite(d)) return 0; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return d; }; // no loop: a bad value can never hang the page
-  W.shake = (a) => { cam.shake = Math.max(cam.shake, a); };
+  W.shake = (a) => { if (W.reduce) return; cam.shake = Math.max(cam.shake, a); };
   W.snapCamera = () => { cam.init = false; };
   W.updateCamera = function (c, mode, dt) {
     if (W.freeCam) { const f = W.freeCam; camera.position.set(...f.pos); camera.fov = 55; camera.updateProjectionMatrix(); camera.lookAt(...f.look); sky.position.set(camera.position.x, 0, camera.position.z); return; } // test hook: a fixed camera
@@ -1023,23 +1027,26 @@ export function createWorld(canvas) {
       aimSun(0, 0, 640); head.intensity = 0; cam.init = false; cam.fov = wantFov;
     } else {
       const sp = c.speed || 0, y = (c.y || 0) + (W.T ? W.T.y[c.idx ?? 0] : 0), f1 = c.cls?.id === "f1" || c.cls?.id === "classic";
+      const sf = Math.min(1, sp / 85);
       const vh = sp > 8 ? Math.atan2(c.vz, c.vx) : c.h;
-      const target = c.h + clamp(angd(vh, c.h), -0.3, 0.3) * 0.2; // follow the nose, a hint of the slide
+      const reduce = !!W.reduce;
+      const target = c.h + clamp(angd(vh, c.h), -0.35, 0.35) * (reduce ? 0.08 : 0.38); // follow the nose, and a slide
       if (!cam.init) { cam.h = target; cam.d = 7; cam.look = 0; }
-      cam.h += angd(target, cam.h) * (1 - Math.exp(-dt * (mode === 2 ? 30 : 6)));
-      cam.look += ((c.steer || 0) * 0.08 - cam.look) * (1 - Math.exp(-dt * 4));
-      const wantD = (f1 ? 6.4 : 6.8) + sp * 0.028 + (c.boosting ? 1.0 : 0); cam.d += (wantD - cam.d) * (1 - Math.exp(-dt * 3));
+      cam.h += angd(target, cam.h) * (1 - Math.exp(-dt * (mode === 2 ? 30 : (reduce ? 8 : 9 + sf * 11))));
+      cam.look += (((c.steer || 0) * (reduce ? 0.04 : 0.18)) - cam.look) * (1 - Math.exp(-dt * 5));
+      const wantD = (f1 ? 6.15 : 6.5) + sp * (reduce ? 0.012 : 0.036) + (c.boosting ? 0.9 : 0); cam.d += (wantD - cam.d) * (1 - Math.exp(-dt * 3.4));
       const fx = Math.cos(cam.h), fz = Math.sin(cam.h), lx = Math.cos(cam.h + cam.look), lz = Math.sin(cam.h + cam.look), hx = Math.cos(c.h), hz = Math.sin(c.h);
-      const sf = Math.min(1, sp / 90);
-      if (mode === 0) { camera.position.set(c.x - fx * cam.d, (f1 ? 2.3 : 2.9) + sp * 0.005 + y, c.z - fz * cam.d); tmp2.set(c.x + lx * 9, -0.2 + y, c.z + lz * 9); wantFov = 60 + 22 * sf; }
-      else if (mode === 1) { camera.position.set(c.x - fx * (cam.d + 6), 5.2 + y, c.z - fz * (cam.d + 6)); tmp2.set(c.x + lx * 12, 0.4 + y, c.z + lz * 12); wantFov = 56 + 18 * sf; }
+      const side = reduce || mode > 1 ? 0 : (c.steer || 0) * (0.45 + sf * 0.55);
+      const ahead = (mode === 2 ? 16 : 11) + sf * (reduce ? 1 : 7);
+      if (mode === 0) { camera.position.set(c.x - fx * cam.d + fz * side, (f1 ? 2.15 : 2.65) + sp * 0.004 + y, c.z - fz * cam.d - fx * side); tmp2.set(c.x + lx * ahead, -0.05 - sf * 0.45 + y, c.z + lz * ahead); wantFov = 56 + (reduce ? 8 : 30) * sf - (c.brk || 0) * (reduce ? 0 : 7); }
+      else if (mode === 1) { camera.position.set(c.x - fx * (cam.d + 6) + fz * side, 4.8 + y, c.z - fz * (cam.d + 6) - fx * side); tmp2.set(c.x + lx * (ahead + 4), 0.35 + y, c.z + lz * (ahead + 4)); wantFov = 54 + (reduce ? 6 : 22) * sf; }
       else if (mode === 2) { // T-cam above the airbox (Formula) / roof cam (GT)
-        camera.position.set(c.x - hx * (f1 ? 0.7 : 0.1), (f1 ? 1.32 : 1.62) + y, c.z - hz * (f1 ? 0.7 : 0.1)); tmp2.set(c.x + hx * 16, 0.9 + y, c.z + hz * 16); wantFov = 70 + 16 * sf;
+        camera.position.set(c.x - hx * (f1 ? 0.7 : 0.1), (f1 ? 1.32 : 1.62) + y, c.z - hz * (f1 ? 0.7 : 0.1)); tmp2.set(c.x + hx * 18, 0.85 + y, c.z + hz * 18); wantFov = 68 + (reduce ? 6 : 20) * sf;
       } else { camera.position.set(c.x - 16, 60, c.z + 52); tmp2.set(c.x, 0, c.z); wantFov = 44; }
-      wantFov += c.boosting ? 6 : 0;
-      speedFx = mode === 3 ? 0 : clamp((sp - 40) / 50, 0, 1) * (mode === 2 ? 1 : 0.8); boostFx = c.boosting ? 1 : 0;
+      wantFov += c.boosting && !reduce ? 7 : 0;
+      speedFx = reduce || mode === 3 ? 0 : clamp((sp - 28) / 55, 0, 1) * (mode === 2 ? 1 : 0.85); boostFx = !reduce && c.boosting ? 1 : 0;
       // kerb rumble and high-speed buffeting
-      const rum = (c.surf === 1 && sp > 15 ? 0.05 : 0) + (c.surf === 2 && sp > 10 ? 0.09 : 0) + (sp > 75 ? 0.012 : 0);
+      const rum = reduce ? 0 : (c.surf === 1 && sp > 15 ? 0.07 : 0) + (c.surf === 2 && sp > 10 ? 0.11 : 0) + (sp > 70 ? 0.02 : 0);
       if (rum > 0 && mode !== 3) { camera.position.y += rnd(-1, 1) * rum; camera.position.x += rnd(-1, 1) * rum * 0.5; }
       aimSun(c.x, c.z, mode === 3 ? 130 : 95);
       if (W.night && !f1) { head.intensity = 160; head.position.set(c.x + hx * 2, 0.9, c.z + hz * 2); head.target.position.set(c.x + hx * 30, 0, c.z + hz * 30); } else head.intensity = 0;
@@ -1050,6 +1057,7 @@ export function createWorld(canvas) {
     camera.fov = cam.fov;
     if (cam.shake > 0.001) { camera.position.x += rnd(-1, 1) * cam.shake; camera.position.y += rnd(-1, 1) * cam.shake * 0.6; camera.position.z += rnd(-1, 1) * cam.shake; cam.shake *= Math.pow(0.002, dt); }
     camera.updateProjectionMatrix(); camera.lookAt(tmp2);
+    if (c && !W.reduce && mode < 2) camera.rotateZ(-(c.steer || 0) * (0.03 + Math.min(1, (c.speed || 0) / 85) * 0.035));
     sky.position.set(camera.position.x, 0, camera.position.z);
   };
 
@@ -1064,14 +1072,20 @@ export function createWorld(canvas) {
     bloom.enabled = q === 2; for (const t of W.treeMeshes || []) t.castShadow = q > 1;
     W.resize();
   }
-  W.setQuality = function (q) { if (q === "auto") { W.auto = true; q = 2; } else W.auto = false; W.quality = q; applyQuality(); warm(); };
+  W.setQuality = function (q) {
+    if (q === "auto") {
+      W.auto = true;
+      const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
+      q = cores <= 4 || mem <= 4 ? 1 : 2; // modest laptops start without the heaviest pass
+    } else W.auto = false;
+    W.quality = q; applyQuality(); warm();
+  };
   // compile every shader up front, in parallel and off the frame, so nothing stalls the first time it appears
   function warm() { try { (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))).catch(() => {}); } catch {} frames = 0; win = 0; winN = 0; }
   let frames = 0, win = 0, winN = 0;
   W.resize = function () {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, dpr = devicePixelRatio || 1;
-    const pr0 = W.quality === 2 ? Math.min(dpr, 2) : W.quality === 1 ? Math.min(dpr, 1.5) : Math.min(dpr, 1);
-    const pr = pr0;
+    const pr = W.quality === 2 ? Math.min(dpr, 1.5) : W.quality === 1 ? Math.min(dpr, 1.25) : 1;
     renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
     bloom.resolution.set(w / 2, h / 2);
     camera.aspect = w / h; camera.updateProjectionMatrix();
